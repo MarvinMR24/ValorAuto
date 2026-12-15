@@ -67,19 +67,32 @@ test('modelo que no está en el precálculo → precio de referencia de marca y 
   await campo(page, 'Ej. 2015').fill('2015');
   await campo(page, 'Ej. 85.000').fill('85000');
   await visible(page, 'Ver precio').click();
-  await expect(visible(page, 'precio de referencia', false)).toBeVisible();
+  // Modelo no precalculado: primero se consulta a Gemini (PRICE_GEMINI_FALLBACK), que puede tardar;
+  // si no responde, se usa el promedio de marca + año. En ambos casos se muestra "precio de referencia".
+  await expect(visible(page, 'precio de referencia', false)).toBeVisible({ timeout: 60_000 });
 });
 
-test('año sin precio (404) y kilometraje fuera de rango muestran mensajes claros', async ({ page }) => {
+test('año sin precio precalculado y kilometraje fuera de rango muestran mensajes claros', async ({ page }) => {
   await page.goto('/');
   await visible(page, 'Ingresar datos').click();
   await elegir(page, 'Elige la marca', 'toyota', 'Toyota');
   await elegir(page, 'Elige o escribe el modelo', 'corolla', 'Corolla');
 
+  // 1950 no está en precalc.db. Con GEMINI_API_KEY (PRICE_GEMINI_FALLBACK, por defecto activo)
+  // el backend responde una estimación de Gemini; sin Gemini responde 404.
   await campo(page, 'Ej. 2015').fill('1950');
   await campo(page, 'Ej. 85.000').fill('85000');
+  const respuesta = page.waitForResponse((r) => r.url().endsWith('/tasacion/datos'));
   await visible(page, 'Ver precio').click();
-  await expect(visible(page, 'Todavía no tenemos un precio', false)).toBeVisible();
+  const r = await respuesta;
+  if (r.status() === 200) {
+    expect((await r.json()).fuente_precio).toBe('gemini_estimacion');
+    await expect(visible(page, 'Precio estimado')).toBeVisible();
+    await visible(page, 'Volver').click();
+  } else {
+    expect(r.status()).toBe(404);
+    await expect(visible(page, 'Todavía no tenemos un precio', false)).toBeVisible();
+  }
 
   await campo(page, 'Ej. 2015').fill('2015');
   await campo(page, 'Ej. 85.000').fill('900000');

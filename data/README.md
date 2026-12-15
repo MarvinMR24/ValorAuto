@@ -5,7 +5,26 @@ Datos del Tasador de Autos con IA (ValorAuto). Ver [`docs/priorizacion_casos.md`
 ## Fuentes
 
 - **Craigslist Vehicles Dataset** (Kaggle, `austinreese/craigslist-carstrucks-data`, ~426,880 filas). Fuente principal, ya limpia y en uso (`data/vehicles/vehicles_clean.csv`). **Esta es la única fuente usada para entrenar el modelo.**
-- **US Used Cars Dataset** y **Cars.com Used Car Listings**: datasets complementarios, evaluados solo con fines exploratorios (historia #5 del backlog, `docs/contexto/contexto_proyecto.md`). Ver EDA en `notebooks/04_eda_datasets_complementarios.ipynb`. **No se usan para entrenar el modelo** — solo para comparar distribuciones/esquema contra el dataset principal.
+- **US Used Cars Dataset** y **Cars.com Used Car Listings**: datasets complementarios, evaluados solo con fines exploratorios (historia #5 del backlog, `docs/contexto/contexto_proyecto.md`). Ver la evaluación y la decisión en [Datasets complementarios: evaluación y decisión](#datasets-complementarios-evaluación-y-decisión). **No se usan para entrenar el modelo**: solo sirvieron para comparar esquema y cobertura con el dataset principal.
+
+## Datasets complementarios: evaluación y decisión
+
+Historia #5 del backlog. Criterio: evaluar al menos un dataset adicional y documentar si se incorpora o no, y por qué.
+
+| | Craigslist (principal) | US Used Cars | Cars.com Used Car Listings |
+|---|---|---|---|
+| Licencia | CC0 (dominio público) | © Original Authors (uso restringido) | Sin términos reales de licencia |
+| Columnas clave del modelo (marca, modelo, año, km, precio) | Sí, ya normalizadas por el pipeline | Sí, pero con otros nombres de columna y formatos | Sí, pero con otros nombres de columna y formatos |
+| Mercado | EE. UU. | EE. UU. | EE. UU. |
+| Dónde vive | `data/vehicles/` (DVC) | `data/complementary/` (DVC, solo EDA) | Solo local, no se redistribuye |
+
+**Decisión: no se incorporan al entrenamiento.**
+
+1. **Licencia.** Solo Craigslist es de dominio público. Mezclar US Used Cars o Cars.com en el modelo que sirve precios en la app sería redistribuir datos con uso restringido o licencia desconocida (riesgos R16 y R17 de `docs/risk-register.md`).
+2. **Esquemas distintos.** Para unirlos habría que mapear columnas y normalizar formatos (marca, modelo, versión, kilometraje) a las mismas reglas del pipeline. Ese es justo el riesgo de la historia: meter ruido en el entrenamiento si la normalización no es exacta.
+3. **Cobertura suficiente.** Los tres datasets son del mismo mercado (EE. UU.), así que no aportan las marcas o modelos regionales que faltan. Craigslist ya alimenta 40 marcas y 80.520 combinaciones precalculadas en `precalc.db`. Para los modelos que no están, el backend ya tiene un respaldo (promedio de marca + año, o una estimación de Gemini marcada como tal).
+
+Si en el futuro se consigue un dataset con licencia abierta y del mercado boliviano o regional (riesgo R2), se evaluaría con este mismo criterio antes de incorporarlo.
 
 ## Licencia y privacidad
 
