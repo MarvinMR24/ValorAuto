@@ -5,19 +5,24 @@
  * 1. Descarga 5 imágenes de prueba de vehículos desde URLs públicas directas.
  * 2. Guarda las imágenes en la carpeta local 'tests/fixtures/'.
  * 3. Ejecuta peticiones HTTP multipart/form-data a POST /tasacion para cada vehículo.
- * 4. Valida que el servicio de visión con Google Gemini extraiga correctamente:
+ * 4. Valida que el servicio de visión con Meta (Muse Spark) extraiga correctamente:
  *    - Marca (manufacturer)
  *    - Modelo (model)
  *    - Año (year)
  *    - Nivel de confianza
  * 5. Muestra un informe tabular con los resultados de la tasación.
+ *
+ * Se salta el login: levanta el servidor en este mismo proceso con AUTH_REQUIRED=false.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { app } from '../index.js';
-import { config } from '../config/config.js';
+
+// Antes de cargar la config y el servidor: sin login para esta prueba local
+process.env.AUTH_REQUIRED = 'false';
+await import('../index.js');
+const { config } = await import('../config/config.js');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -83,7 +88,7 @@ async function downloadImage(url, destPath) {
 
 async function runTests() {
   console.log('================================================================');
-  console.log('  🧪 VALORAUTO: SUITE DE PRUEBAS E2E (VISIÓN GEMINI + TASACIÓN)');
+  console.log('  🧪 VALORAUTO: SUITE DE PRUEBAS E2E (VISIÓN META + TASACIÓN)');
   console.log('================================================================');
 
   await ensureFixturesDirectory();
@@ -170,7 +175,7 @@ async function runTests() {
   console.table(results);
 
   if (allMetadataVerified) {
-    console.log('\n🎉 ÉXITO: Los metadatos (marca, modelo, año) de los 5 vehículos fueron extraídos correctamente por Gemini.');
+    console.log('\n🎉 ÉXITO: Los metadatos (marca, modelo, año) de los 5 vehículos fueron extraídos correctamente por Meta.');
     process.exit(0);
   } else {
     console.error('\n⚠️ ADVERTENCIA: Uno o más vehículos no pudieron extraer todos los metadatos requeridos.');

@@ -1,12 +1,12 @@
 import { describe, expect, it, beforeAll, afterEach } from 'bun:test';
-import { geminiService } from '../services/gemini.service.js';
+import { metaService } from '../services/meta.service.js';
 import { server } from '../index.js';
 
 const BASE = 'http://localhost:3000';
 
 describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
-  const originalAi = geminiService.ai;
-  const originalIdentify = geminiService.identifyVehicle;
+  const originalClient = metaService.client;
+  const originalIdentify = metaService.identifyVehicle;
 
   beforeAll(async () => {
     if (!server.listening) {
@@ -15,9 +15,9 @@ describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
   });
 
   afterEach(() => {
-    geminiService.ai = originalAi;
-    geminiService.identifyVehicle = originalIdentify;
-    geminiService.tipsCache.clear();
+    metaService.client = originalClient;
+    metaService.identifyVehicle = originalIdentify;
+    metaService.tipsCache.clear();
   });
 
   const postDatos = (body) =>
@@ -89,7 +89,7 @@ describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
     };
 
     it('debe devolver marca/modelo/año/tipo/confianza sin precio', async () => {
-      geminiService.identifyVehicle = async () => ({
+      metaService.identifyVehicle = async () => ({
         manufacturer: 'toyota', model: 'corolla', year: 2015, type: 'sedan', confidence: 0.92, fromCache: false,
       });
       const res = await postImagen();
@@ -99,7 +99,7 @@ describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
     });
 
     it('debe deducir el tipo por la extensión si la parte llega como octet-stream (expo/fetch)', async () => {
-      geminiService.identifyVehicle = async (_buf, mime) => ({
+      metaService.identifyVehicle = async (_buf, mime) => ({
         manufacturer: 'toyota', model: 'corolla', year: 2015, type: mime, confidence: 0.9, fromCache: false,
       });
       const form = new FormData();
@@ -118,12 +118,12 @@ describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
     });
 
     it('debe propagar 422 y 503 de visión', async () => {
-      geminiService.identifyVehicle = async () => {
+      metaService.identifyVehicle = async () => {
         throw Object.assign(new Error('baja confianza'), { code: 'vehiculo_no_identificado', statusCode: 422 });
       };
       expect((await postImagen()).status).toBe(422);
 
-      geminiService.identifyVehicle = async () => {
+      metaService.identifyVehicle = async () => {
         throw Object.assign(new Error('caído'), { code: 'vision_no_disponible', statusCode: 503 });
       };
       const res = await postImagen();
@@ -135,29 +135,25 @@ describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
   describe('GET /revision', () => {
     const getRevision = (q = 'marca=toyota&modelo=corolla&anio=2015') => fetch(`${BASE}/revision?${q}`);
 
-    it('debe devolver fallas y puntos a revisar de Gemini, normalizados', async () => {
+    it('debe devolver fallas y puntos a revisar de Meta, normalizados', async () => {
       let llamadas = 0;
-      geminiService.ai = {
-        models: {
-          generateContent: async () => {
-            llamadas += 1;
-            return {
-              text: JSON.stringify({
-                fallas_comunes: [
-                  { titulo: 'Bomba de agua', detalle: 'Fugas después de 100k km.', severidad: 'ALTA' },
-                  { titulo: 'Sin severidad', detalle: 'x' },
-                  { detalle: 'sin título, se descarta' },
-                ],
-                revisar_primero: [{ titulo: 'Historial de CVT', detalle: 'Cambios de aceite de la caja.' }],
-              }),
-            };
-          },
+      metaService.client = {
+        complete: async () => {
+          llamadas += 1;
+          return JSON.stringify({
+            fallas_comunes: [
+              { titulo: 'Bomba de agua', detalle: 'Fugas después de 100k km.', severidad: 'ALTA' },
+              { titulo: 'Sin severidad', detalle: 'x' },
+              { detalle: 'sin título, se descarta' },
+            ],
+            revisar_primero: [{ titulo: 'Historial de CVT', detalle: 'Cambios de aceite de la caja.' }],
+          });
         },
       };
       const res = await getRevision();
       expect(res.status).toBe(200);
       const data = await res.json();
-      expect(data.fuente).toBe('gemini');
+      expect(data.fuente).toBe('meta');
       expect(data.fallas_comunes).toEqual([
         { titulo: 'Bomba de agua', detalle: 'Fugas después de 100k km.', severidad: 'alta' },
         { titulo: 'Sin severidad', detalle: 'x', severidad: 'media' },
@@ -168,20 +164,20 @@ describe('Endpoints de la app (change app-dos-flujos-tasacion)', () => {
       expect(llamadas).toBe(1); // segunda vez sale de caché
     });
 
-    it('debe devolver el checklist genérico (200) si Gemini falla o no hay API key', async () => {
-      geminiService.ai = { models: { generateContent: async () => { throw new Error('500'); } } };
+    it('debe devolver el checklist genérico (200) si Meta falla o no hay API key', async () => {
+      metaService.client = { complete: async () => { throw Object.assign(new Error('500'), { status: 500 }); } };
       let data = await (await getRevision()).json();
       expect(data.fuente).toBe('generico');
       expect(data.fallas_comunes.length).toBeGreaterThan(0);
       expect(data.revisar_primero.length).toBeGreaterThan(0);
 
-      geminiService.ai = null;
+      metaService.client = null;
       data = await (await getRevision('marca=ford&modelo=f-150&anio=2018')).json();
       expect(data.fuente).toBe('generico');
     });
 
-    it('debe devolver el genérico si Gemini responde fuera de esquema', async () => {
-      geminiService.ai = { models: { generateContent: async () => ({ text: '{"otra":"cosa"}' }) } };
+    it('debe devolver el genérico si Meta responde fuera de esquema', async () => {
+      metaService.client = { complete: async () => '{"otra":"cosa"}' };
       const data = await (await getRevision()).json();
       expect(data.fuente).toBe('generico');
     });

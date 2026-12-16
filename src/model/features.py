@@ -17,7 +17,7 @@ def normalizar_modelo(modelo, marca=None):
 
     "silverado 1500 ltz" -> "silverado", "F150" -> "f-150", "grand cherokee
     laredo" -> "grand cherokee". El backend aplica exactamente la misma regla a
-    lo que devuelve Gemini (src/api/utils/normalizer.js -> normalizeModel), así
+    lo que devuelve Meta (src/api/utils/normalizer.js -> normalizeModel), así
     que si se cambia acá hay que cambiarla allá.
     """
     if modelo is None or (isinstance(modelo, float) and np.isnan(modelo)):

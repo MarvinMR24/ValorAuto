@@ -1,6 +1,6 @@
 # Diagrama de Secuencia — Tasación de Autos con IA
 
-Secuencia real del MVP (2026-10-26): los dos flujos de la app, el manejo de errores de Gemini y el pipeline que deja los precios precalculados. Para la vista de contenedores y componentes ver [`C4-ValorAuto.md`](C4-ValorAuto.md). Contratos: [`specs/tasacion`](../../openspec/changes/endpoint-tasacion-mvp/specs/tasacion/spec.md) y [`specs/app-tasacion`](../../openspec/changes/app-dos-flujos-tasacion/specs/app-tasacion/spec.md).
+Secuencia real del MVP (2026-10-26): los dos flujos de la app, el manejo de errores de Meta y el pipeline que deja los precios precalculados. Para la vista de contenedores y componentes ver [`C4-ValorAuto.md`](C4-ValorAuto.md). Contratos: [`specs/tasacion`](../../openspec/changes/endpoint-tasacion-mvp/specs/tasacion/spec.md) y [`specs/app-tasacion`](../../openspec/changes/app-dos-flujos-tasacion/specs/app-tasacion/spec.md).
 
 ## Flujo 1 — Tasación desde la app
 
@@ -10,7 +10,7 @@ sequenceDiagram
     actor U as Usuario
     participant App as App (Expo Go)
     participant API as API (Bun/Express)
-    participant G as Gemini
+    participant G as Meta
     participant DB as precalc.db
 
     U->>App: Abre la app y elige un flujo
@@ -43,7 +43,7 @@ sequenceDiagram
     API->>G: prompt de texto con el vehículo delimitado como dato
     G-->>API: {fallas_comunes, revisar_primero}
     API->>API: Valida el esquema y descarta ítems que mencionen precios o dinero
-    API-->>App: 200 {…, fuente: "gemini" | "generico"} (siempre 200)
+    API-->>App: 200 {…, fuente: "meta" | "generico"} (siempre 200)
     App->>U: Fallas comunes y qué revisar primero · botón Volver
 ```
 
@@ -68,5 +68,5 @@ sequenceDiagram
 
 ## Detalles
 
-- **Tasación (síncrona):** el precio nunca lo calcula Gemini ni un modelo en vivo. Sale de `precalc.db` (ADR-0003, ADR-0004). Gemini solo identifica el auto y genera el texto de la revisión. Si falla, el usuario sigue con "Ingresar datos" y la revisión cae al checklist genérico.
+- **Tasación (síncrona):** el precio no lo calcula un modelo en vivo: sale de `precalc.db` (ADR-0003, ADR-0004). Meta identifica el auto y genera el texto de la revisión; solo si el modelo no está en la base da una estimación de respaldo, marcada como `coincidencia: "meta"` (ADR-0013). Si falla, el usuario sigue con "Ingresar datos" y la revisión cae al checklist genérico.
 - **Pipeline (asíncrono):** `scripts/nightly_retrain.py` está listo para correr cada noche (solo reentrena si cambió el hash del dataset), pero hoy no hay un servidor 24/7 que lo agende. Mientras tanto se ejecuta a demanda con el comando de arriba.

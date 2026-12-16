@@ -6,7 +6,7 @@ Interfaz de usuario de ValorAuto: app móvil en **React Native + Expo SDK 57** (
 
 1. **Inicio** con dos opciones:
    - **Ingresar datos:** formulario con marca, modelo (selectores con buscador desde `GET /catalogo`), año y kilometraje.
-   - **Usar una foto:** cámara o galería. Gemini identifica marca, modelo y año (`POST /identificar`) y prellena el mismo formulario; el usuario lo revisa y completa el kilometraje.
+   - **Usar una foto:** cámara o galería. Meta identifica marca, modelo y año (`POST /identificar`) y prellena el mismo formulario; el usuario lo revisa y completa el kilometraje.
 2. **Resultado** (`POST /tasacion/datos`): precio estimado, rango, fallas comunes y qué revisar primero (`GET /revision`), y botón para volver.
 
 ## Estructura
@@ -19,7 +19,7 @@ Interfaz de usuario de ValorAuto: app móvil en **React Native + Expo SDK 57** (
 
 ## Cómo correrla
 
-1. Levanta el backend con la base precalculada: `docker compose up -d api` desde la raíz. Para el flujo de foto y las fallas específicas por modelo, el `.env` de la raíz necesita `GEMINI_API_KEY`.
+1. Levanta el backend con la base precalculada: `docker compose up -d api` desde la raíz. Para el flujo de foto y las fallas específicas por modelo, el `.env` de la raíz necesita `META_API_KEY`.
 2. Levanta la app:
 
 ```bash

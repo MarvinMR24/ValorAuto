@@ -1,7 +1,7 @@
 """
-Evalúa el componente de visión (Gemini vía POST /identificar) contra el golden set (R21).
+Evalúa el componente de visión (Meta Muse Spark vía POST /identificar) contra el golden set (R21).
 
-    docker compose up -d api
+    AUTH_REQUIRED=false docker compose up -d api   # sin login: la evaluación no tiene sesión de Google
     docker compose --profile tools run --rm test-ml python tests/golden_set/evaluar_golden_set.py
 
 Por defecto apunta a http://host.docker.internal:3000 (el API desde dentro del
@@ -123,20 +123,20 @@ def escribir_reporte(res, s):
     lineas = [
         "# Evaluación del componente de visión — golden set",
         "",
-        f"**Fecha:** {s['fecha']} · **Endpoint:** `POST /identificar` (Gemini con modelo de respaldo, imagen optimizada a 800 px) · "
+        f"**Fecha:** {s['fecha']} · **Endpoint:** `POST /identificar` (Meta Muse Spark con modelo de respaldo, imagen optimizada a 800 px) · "
         f"**Golden set:** {n} fotos de Wikimedia Commons con licencia libre, una por cada uno de los modelos más publicados del "
         "dataset, etiquetadas por el año-modelo del título y revisadas a ojo "
         "([`tests/golden_set/golden_set.csv`](../../tests/golden_set/golden_set.csv)). Responde al riesgo R21.",
         "",
-        "Reproducir: `docker compose --profile tools run --rm test-ml python tests/golden_set/evaluar_golden_set.py`",
+        "Reproducir: `AUTH_REQUIRED=false docker compose up -d api` y luego `docker compose --profile tools run --rm test-ml python tests/golden_set/evaluar_golden_set.py`",
         "",
         "## Métricas",
         "",
         "| Métrica | Resultado | Qué significa |",
         "|---|---|---|",
-        f"| Respuestas 200 | {s['http_200']}/{n} ({pct(s['http_200'], n)}) | Gemini respondió con un vehículo sobre el umbral de confianza |",
+        f"| Respuestas 200 | {s['http_200']}/{n} ({pct(s['http_200'], n)}) | Meta respondió con un vehículo sobre el umbral de confianza |",
         f"| 422 (no identificado) | {s['http_422']}/{n} | Confianza < {UMBRAL} o respuesta fuera de esquema |",
-        f"| 503 (Gemini no disponible) | {s['http_503']}/{n} | Saturación aun con el modelo de respaldo |",
+        f"| 503 (Meta no disponible) | {s['http_503']}/{n} | Saturación aun con el modelo de respaldo |",
         f"| **Marca correcta** | {s['marca']}/{n} ({pct(s['marca'], n)}) | |",
         f"| **Marca + modelo correctos** | {s['marca_modelo']}/{n} ({pct(s['marca_modelo'], n)}) | Con la misma normalización que la búsqueda de precio (`model_base`) |",
         f"| Año exacto (con marca+modelo ok) | {s['anio_exacto']}/{n} ({pct(s['anio_exacto'], n)}) | |",
@@ -166,7 +166,7 @@ def escribir_reporte(res, s):
         "",
         f"- {n} fotos, una por modelo: sirve como referencia y para detectar regresiones, no para estimar la exactitud con precisión estadística.",
         "- Son fotos de Commons, en general bien encuadradas y del mercado de EE. UU./Europa/Asia; fotos de celular en Bolivia (ángulos, luz, modelos locales) pueden rendir peor (R2).",
-        "- Gemini no es determinista: los números pueden variar algunos puntos entre corridas.",
+        "- El modelo de Meta no es determinista: los números pueden variar algunos puntos entre corridas.",
         "- Solo evalúa la identificación por foto. La revisión de fallas (`/revision`) se controla con validación de esquema y filtro de precios (`src/api/test/seguridad.test.js`), sin métrica de calidad del contenido.",
     ]
     destino = RAIZ / "docs" / "evidence" / "golden-set-vision.md"

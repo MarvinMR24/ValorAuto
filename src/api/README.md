@@ -2,7 +2,7 @@
 
 API REST de alto rendimiento construida en **Express** sobre el runtime ultra-rápido **Bun** para el proyecto **ValorAuto** (Tasador Inteligente de Vehículos con IA y Machine Learning).
 
-El backend orquesta la identificación visual del vehículo mediante **Google Gemini Vision** y consulta la estimación de precio de mercado a través del módulo desacoplado **PricingService** (que consulta la base **SQLite** `data/precalc.db` precalculada offline por el pipeline de MLOps con tolerancia a fallos mediante Fuzzy Matching).
+El backend orquesta la identificación visual del vehículo mediante **Meta Muse Spark (visión)** y consulta la estimación de precio de mercado a través del módulo desacoplado **PricingService** (que consulta la base **SQLite** `data/precalc.db` precalculada offline por el pipeline de MLOps con tolerancia a fallos mediante Fuzzy Matching).
 
 ---
 
@@ -11,11 +11,11 @@ El backend orquesta la identificación visual del vehículo mediante **Google Ge
 La solución respeta estrictamente los Architecture Decision Records (ADRs) del proyecto:
 
 1. **[ADR-0001: Backend en Node.js/Express](../../docs/adr/0001-backend-nodejs-express.md)**
-   - El backend orquesta exclusivamente la llamada a Gemini y la consulta a la base de datos indexada. No ejecuta inferencias pesadas de ML en el hilo del request HTTP.
+   - El backend orquesta exclusivamente la llamada a Meta y la consulta a la base de datos indexada. No ejecuta inferencias pesadas de ML en el hilo del request HTTP.
 2. **[ADR-0003: Precálculo nocturno de precios](../../docs/adr/0003-precalculo-nocturno-vs-tiempo-real.md)**
    - El endpoint `POST /tasacion` consulta la tabla precalculada con latencias de consulta menores a 5 ms.
-3. **[ADR-0004: Gemini solo como componente de visión](../../docs/adr/0004-gemini-vision-vs-modelo-propio.md)**
-   - Gemini se utiliza **exclusivamente para clasificar marca, modelo y año**. **Gemini NUNCA estima ni predice precios**. El precio proviene 100% de la base de datos offline generada por el modelo de ML (XGBoost).
+3. **[ADR-0004: Meta solo como componente de visión](../../docs/adr/0004-gemini-vision-vs-modelo-propio.md)**
+   - Meta (Muse Spark, [ADR-0013](../../docs/adr/0013-meta-muse-spark-y-login-supabase.md)) identifica marca, modelo y año y redacta la revisión de fallas. El precio proviene de la base de datos offline generada por el modelo de ML (XGBoost). Solo si el modelo no está en la base, Meta da una estimación de respaldo, marcada con `coincidencia: "meta"` y `fuente_precio: "meta_estimacion"` (se apaga con `PRICE_META_FALLBACK=false`).
 4. **[ADR-0007: SQLite como base de lectura rápida](../../docs/adr/0007-sqlite-lectura-rapida.md)**
    - Conexión de solo lectura singleton con `bun:sqlite` nativo (o `better-sqlite3`), indexada por `(manufacturer, year, type)`.
 
@@ -34,19 +34,19 @@ La solución respeta estrictamente los Architecture Decision Records (ADRs) del 
   - `odometer`: Valida enteros entre `0` y `500,000` km.
   - `file`: Valida presencia física, formato MIME (`image/jpeg`, `image/png`, `image/webp`) y tamaño máximo de **5 MB**.
 - **Cabeceras HTTP Seguras:** Protegido con **Helmet** (`helmet({ contentSecurityPolicy: false })`).
-- **Rate Limiting:** [`src/api/middlewares/rateLimiter.middleware.js`](middlewares/rateLimiter.middleware.js) limita las peticiones a `POST /tasacion` a un máximo de **10 peticiones por minuto por IP** (`HTTP 429 Too Many Requests`), protegiendo la cuota de la API de Google Gemini.
+- **Rate Limiting:** [`src/api/middlewares/rateLimiter.middleware.js`](middlewares/rateLimiter.middleware.js) limita las peticiones a `POST /tasacion` a un máximo de **10 peticiones por minuto por IP** (`HTTP 429 Too Many Requests`), protegiendo la cuota de la Meta Model API.
 
-### 3. Caching Inteligente para Gemini (Hashing SHA-256)
+### 3. Caching Inteligente para Meta (Hashing SHA-256)
 - **Servicio:** [`src/api/services/cacheService.js`](services/cacheService.js)
 - Utiliza **LRUCache** indexada por el hash criptográfico SHA-256 del búfer de la imagen.
-- Si se envía la misma fotografía, el backend responde de inmediato desde la memoria RAM (latencia < 5 ms) sin invocar la API externa de Gemini, reduciendo costos de cuota y tiempos de espera.
+- Si se envía la misma fotografía, el backend responde de inmediato desde la memoria RAM (latencia < 5 ms) sin invocar la API externa de Meta, reduciendo costos de cuota y tiempos de espera.
 
 ### 4. Observabilidad y Logging Estructurado con Pino
 - **Módulo:** [`src/api/utils/logger.js`](utils/logger.js)
 - Emite logs estructurados en formato **JSON** estándar, aptos para Datadog, Grafana Loki, CloudWatch o Google Cloud Logging.
 - Registra el desglose de latencia individual por fase:
   - Tiempo de procesamiento / hit de caché (`cacheDurationMs` / `fromCache`).
-  - Tiempo de respuesta de Gemini Vision (`visionDurationMs`).
+  - Tiempo de respuesta de la visión de Meta (`visionDurationMs`).
   - Tiempo de consulta en base de datos SQLite (`pricingDurationMs`).
   - Latencia total de la solicitud (`duracion_total_ms`).
 - Inyecta cabeceras de observabilidad en la respuesta: `X-Response-Time-Ms` y `X-Vision-Cache: HIT|MISS`.
@@ -55,7 +55,7 @@ La solución respeta estrictamente los Architecture Decision Records (ADRs) del 
 - Diagnóstico en tiempo real que reporta:
   - `status: "OK"` (o `DEGRADED` si la base de datos falla).
   - Estado y conteo de filas de la base SQLite (`status: connected`, `precalculatedRows`, `knownBrands`).
-  - Estado de la API Key de Gemini (presencia y enmascaramiento seguro e.g. `AQ.Ab8RN...TQ`).
+  - Estado de la API Key de Meta (presencia y enmascaramiento seguro e.g. `abcd1234...wxyz`).
   - Uptime del proceso en segundos.
   - Estadísticas de uso del caché LRU (`size`, `hits`, `misses`, `hitRate`).
   - Consumo de memoria RAM del runtime (`rssMb`, `heapUsedMb`).
@@ -70,7 +70,7 @@ La solución respeta estrictamente los Architecture Decision Records (ADRs) del 
 
 ```text
 src/api/
-├── .env                             # Variables de entorno activas (Gemini Key, DB, Puertos)
+├── .env                             # Variables de entorno activas (Meta Key, DB, Puertos)
 ├── .env.example                     # Plantilla de variables de entorno
 ├── package.json                     # Dependencias y scripts adaptados a Bun
 ├── bun.lock                         # Lockfile reproducible de Bun
@@ -87,7 +87,7 @@ src/api/
 │   └── error.middleware.js          # Manejador centralizado de errores HTTP y 404
 ├── services/
 │   ├── cacheService.js              # Caché LRU en memoria con hash criptográfico SHA-256
-│   ├── gemini.service.js            # Visión con @google/genai (Gemini 3.5 Flash) y caché
+│   ├── meta.service.js            # Visión y texto con la Meta Model API (Muse Spark), caché y modelo de respaldo
 │   ├── sqlite.service.js            # Conexión singleton de solo lectura a precalc.db con Fuzzy Match
 │   └── pricingService.js           # Módulo desacoplado de pricing y punto de integración para ML
 ├── controllers/
@@ -102,7 +102,7 @@ src/api/
 │   ├── tasacion.test.js             # 24 tests de integración, Zod, Swagger, Health, Cache y Normalizer
 │   └── pricingService.test.js       # 3 tests unitarios del módulo de precios
 └── tests/
-    ├── download-and-test.js         # Suite E2E: descarga 5 autos reales y valida Gemini Vision
+    ├── download-and-test.js         # Suite E2E: descarga 5 autos reales y valida la visión de Meta
     └── fixtures/                    # Imágenes descargadas para pruebas
 ```
 
@@ -114,16 +114,16 @@ src/api/
 PORT=3000
 NODE_ENV=development
 
-# Clave de la API de Google Gemini (Visión) - ADR-0004
-GEMINI_API_KEY=tu_api_key_aqui
+# Clave de la Meta Model API (Visión) - ADR-0004
+META_API_KEY=tu_api_key_aqui
 
-# Modelo de Gemini para visión (gemini-3.5-flash)
-GEMINI_MODEL=gemini-3.5-flash
+# Modelo de Meta para visión (muse-spark-1.3)
+META_MODEL=muse-spark-1.3
 
 # Umbral mínimo de confianza visual para aceptar la identificación (0.0 a 1.0)
 VISION_CONFIDENCE_THRESHOLD=0.6
 
-# Timeout para la llamada a la API de Gemini en milisegundos
+# Timeout para la llamada a la API de Meta en milisegundos
 VISION_TIMEOUT_MS=25000
 
 # Ruta a la base de datos SQLite con los precios precalculados (ADR-0007)
@@ -195,10 +195,10 @@ Diagnóstico operativo del backend, base de datos y métricas en vivo.
     "precalculatedRows": 10,
     "knownBrands": 4
   },
-  "geminiApi": {
+  "metaApi": {
     "configured": true,
-    "maskedKey": "AQ.Ab8RN...TQ",
-    "model": "gemini-3.5-flash"
+    "maskedKey": "abcd1234...wxyz",
+    "model": "muse-spark-1.3"
   },
   "cache": {
     "size": 5,
@@ -239,7 +239,7 @@ bun run start
 # 4. Ejecutar la suite completa de pruebas unitarias e integración (27 tests)
 bun test
 
-# 5. Ejecutar suite E2E con descarga de imágenes reales e inferencia Gemini
+# 5. Ejecutar suite E2E con descarga de imágenes reales e inferencia Meta
 bun run test:e2e
 
 # 6. Repoblar la base de datos local SQLite de prueba

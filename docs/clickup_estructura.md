@@ -14,11 +14,11 @@ Cada lista representa un tipo de trabajo. La tarea se crea o se mueve donde corr
 |---|---|
 | **Discovery** | Definición del problema, usuarios, Product Goal, matriz de priorización de casos (Tasador de Autos vs. PromptForge vs. Predicción de precios de vivienda — Tasador de Autos elegido) |
 | **Data** | Descarga y limpieza del Craigslist Vehicles Dataset (Kaggle), evaluación de datasets complementarios (Cars.com, US Used Cars Dataset), manejo de nulos en marca/modelo/año/odometer, normalización de categorías de marca/modelo |
-| **Architecture** | Diagrama del pipeline completo (entrenamiento -> precálculo nocturno -> Gemini como visión -> Express -> app móvil), ADRs (ej. SQLite vs. Redis para lectura rápida, Airflow vs. cron). Stack de MLOps decidido: MLflow para tracking de experimentos y registro de modelos. Debe dejar explícito qué parte es modelo propio entrenado (predictor de precio) vs. componente externo consumido (Gemini como "ojos") |
-| **Build** | Entrenamiento del modelo (Scikit-Learn/XGBoost) con tracking en MLflow, script de generación de combinaciones y precálculo, integración con la API de Gemini, endpoint de Node.js/Express, app móvil (React Native + Expo) |
-| **QA** | Evaluación del modelo (métricas de error: MAE, RMSE) registradas en MLflow, pruebas del endpoint de Express, verificación de que el JSON de Gemini siempre cumple el formato esperado |
+| **Architecture** | Diagrama del pipeline completo (entrenamiento -> precálculo nocturno -> Meta como visión -> Express -> app móvil), ADRs (ej. SQLite vs. Redis para lectura rápida, Airflow vs. cron). Stack de MLOps decidido: MLflow para tracking de experimentos y registro de modelos. Debe dejar explícito qué parte es modelo propio entrenado (predictor de precio) vs. componente externo consumido (Meta como "ojos") |
+| **Build** | Entrenamiento del modelo (Scikit-Learn/XGBoost) con tracking en MLflow, script de generación de combinaciones y precálculo, integración con la API de Meta, endpoint de Node.js/Express, app móvil (React Native + Expo) |
+| **QA** | Evaluación del modelo (métricas de error: MAE, RMSE) registradas en MLflow, pruebas del endpoint de Express, verificación de que el JSON de Meta siempre cumple el formato esperado |
 | **Deploy** | Automatización del job nocturno (Airflow o cron a las 3:00 AM), contenedores, despliegue de la app y la base de lectura rápida |
-| **Risk** | Cobertura de datos incompleta en el dataset base, dependencia de la API de Gemini (costo, disponibilidad), consistencia entre la tabla precalculada y las combinaciones que Gemini puede devolver |
+| **Risk** | Cobertura de datos incompleta en el dataset base, dependencia de la API de Meta (costo, disponibilidad), consistencia entre la tabla precalculada y las combinaciones que Meta puede devolver |
 
 ## Campos obligatorios por tarea
 

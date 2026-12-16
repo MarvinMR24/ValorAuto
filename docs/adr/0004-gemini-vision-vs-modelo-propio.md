@@ -1,6 +1,6 @@
 # ADR-0004 — Gemini solo como componente de visión
 
-**Estado:** Aceptada
+**Estado:** Aceptada — proveedor reemplazado por Meta (Muse Spark) en [ADR-0013](0013-meta-muse-spark-y-login-supabase.md); la regla "la IA nunca da precios" sigue vigente
 **Fecha:** Sprint 0 (`docs/priorizacion_casos.md`, sección "Aporte real del modelo")
 **Relacionado:** `src/vision/`, `docs/team_charter.md`
 

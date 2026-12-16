@@ -5,7 +5,7 @@ import { logger } from '../utils/logger.js';
 /**
  * Middleware de Rate Limiting para proteger el endpoint POST /tasacion
  * Limita a un máximo de 10 peticiones por minuto por dirección IP
- * para salvaguardar la cuota de la API de Google Gemini y evitar abusos.
+ * para salvaguardar la cuota de la API de Meta y evitar abusos.
  */
 export const tasacionRateLimiter = rateLimit({
   windowMs: config.rateLimit.windowMs, // 60,000 ms (1 minuto)

@@ -12,7 +12,7 @@ def generar_combinaciones(df: pd.DataFrame) -> pd.DataFrame:
     generate_combinations.ipynb original).
 
     Desde ADR-0010 la clave de búsqueda del backend es (manufacturer,
-    model_base, year, type): Gemini identifica marca/modelo/año/tipo pero no
+    model_base, year, type): Meta identifica marca/modelo/año/tipo pero no
     fuel/transmission/drive. Por eso, para cada clave se guarda una sola
     configuración representativa: la más frecuente en el dataset, con su
     cantidad de anuncios en `n_anuncios`. Así el backend nunca tiene que
@@ -20,7 +20,7 @@ def generar_combinaciones(df: pd.DataFrame) -> pd.DataFrame:
 
     config.FEATURES tiene más columnas que config.CAT_FEATURES_COMBINACIONES
     (ver ADR-0009): condition/cylinders/size mejoran el modelo, pero el flujo
-    en vivo no las puede observar todavía (Gemini solo identifica marca/modelo/
+    en vivo no las puede observar todavía (Meta solo identifica marca/modelo/
     año/confianza, ver ADR-0004) y armar la grilla con su producto cruzado real
     multiplicaría el tamaño de precalc.db varias veces. En vez de eso, a cada
     combinación se le asigna el valor más común (moda) de esas columnas en el

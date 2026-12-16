@@ -6,7 +6,7 @@
 
 ## Contexto
 
-El criterio de éxito del Product Goal exige un precio en menos de 3 segundos de principio a fin, incluyendo la llamada a Gemini. Ejecutar el modelo de ML en el momento de la consulta agregaría latencia variable e impredecible al camino síncrono del endpoint.
+El criterio de éxito del Product Goal exige un precio en menos de 3 segundos de principio a fin, incluyendo la llamada a Meta. Ejecutar el modelo de ML en el momento de la consulta agregaría latencia variable e impredecible al camino síncrono del endpoint.
 
 ## Decisión
 

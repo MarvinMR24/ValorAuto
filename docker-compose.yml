@@ -32,11 +32,14 @@ services:
     working_dir: /app
     env_file:
       - .env
-    # GEMINI_API_KEY se toma del .env de la raíz (ver src/api/.env.example).
+    # META_API_KEY y SUPABASE_URL se toman del .env de la raíz (ver src/api/.env.example).
     # precalc.db se genera con `docker compose run --rm training` o scripts/recalc_precalc_db.py.
     environment:
       - PORT=3000
       - DB_PATH=/app/data/precalc.db
+      # Login obligatorio por defecto. Para el smoke test y las pruebas E2E:
+      #   AUTH_REQUIRED=false docker compose up -d api
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-true}
     volumes:
       - ./data:/app/data:ro
     ports:

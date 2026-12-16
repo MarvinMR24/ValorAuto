@@ -1,6 +1,6 @@
 # ADR-0011 — Gemini también genera el checklist de inspección (texto)
 
-**Estado:** Aceptada
+**Estado:** Aceptada — proveedor reemplazado por Meta (Muse Spark) en [ADR-0013](0013-meta-muse-spark-y-login-supabase.md); la regla "la IA nunca da precios" sigue vigente
 **Fecha:** 2026-10-26
 **Relacionado:** [ADR-0004](0004-gemini-vision-vs-modelo-propio.md), `src/api/services/gemini.service.js` (`generateInspectionTips`), `src/api/services/revisionGenerica.js`, change `openspec/changes/app-dos-flujos-tasacion/`
 

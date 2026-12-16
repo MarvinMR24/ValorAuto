@@ -24,7 +24,7 @@ GRAPHICS_PIPELINE_DIR = GRAPHICS_DIR / "pipeline"
 # --- Simulación de kilometraje (igual a generate_combinations.ipynb original) ---
 ODOMETER_RANGES = [10_000, 50_000, 100_000, 150_000, 200_000]
 CAT_FEATURES_COMBINACIONES = ["year", "manufacturer", "model_base", "fuel", "transmission", "drive", "type"]
-# Lo que el backend puede observar vía Gemini (ADR-0010): una fila por clave y km
+# Lo que el backend puede observar vía Meta (ADR-0010): una fila por clave y km
 CLAVE_BUSQUEDA = ("manufacturer", "model_base", "year", "type")
 
 # --- Inferencia ----------------------------------------------------------

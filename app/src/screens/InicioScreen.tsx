@@ -1,80 +1,100 @@
 /**
- * Inicio: directo a las dos formas de tasar (ingresar datos o usar una foto).
+ * Inicio: saludo y las dos formas de tasar (ingresar datos o usar una foto).
+ * Las tarjetas entran escalonadas y se encogen al tocarlas.
  */
-import type { ReactElement } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import Logo from '../components/Logo';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Aparecer, Presionable } from '../components/animaciones';
+import Icono, { type NombreIcono } from '../components/Icono';
+import { LogoMarca } from '../components/Logo';
+import { InsigniaIcono } from '../components/ui';
 import { colors, espacio, margenSuperior, radio, sombra } from '../theme';
 
 type Props = {
+  nombre: string;
   onElegir: (modo: 'datos' | 'foto') => void;
 };
 
-function IconoFormulario() {
+function Opcion({
+  titulo,
+  detalle,
+  icono,
+  destacada,
+  onPress,
+}: {
+  titulo: string;
+  detalle: string;
+  icono: NombreIcono;
+  destacada?: boolean;
+  onPress: () => void;
+}) {
   return (
-    <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
-      <Rect x={4} y={3} width={16} height={18} rx={2.5} stroke={colors.azulAccion} strokeWidth={1.8} />
-      <Path d="M8 8h8M8 12h8M8 16h5" stroke={colors.azulAccion} strokeWidth={1.8} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function IconoCamara() {
-  return (
-    <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z"
-        stroke={colors.azulAccion}
-        strokeWidth={1.8}
-        strokeLinejoin="round"
+    <Presionable accessibilityRole="button" onPress={onPress} estilo={[styles.opcion, destacada && styles.opcionDestacada]}>
+      <InsigniaIcono
+        nombre={icono}
+        tamano={52}
+        color={destacada ? colors.blanco : colors.azulAccion}
+        fondo={destacada ? 'rgba(255,255,255,0.16)' : colors.azulClaro}
       />
-      <Circle cx={12} cy={12.5} r={3.5} stroke={colors.azulAccion} strokeWidth={1.8} />
-    </Svg>
-  );
-}
-
-function Opcion({ titulo, detalle, icono, onPress }: { titulo: string; detalle: string; icono: ReactElement; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.opcion, pressed && styles.opcionPresionada]}
-    >
-      <View style={styles.icono}>{icono}</View>
       <View style={styles.opcionTextos}>
-        <Text style={styles.opcionTitulo}>{titulo}</Text>
-        <Text style={styles.opcionDetalle}>{detalle}</Text>
+        <Text style={[styles.opcionTitulo, destacada && styles.textoClaro]}>{titulo}</Text>
+        <Text style={[styles.opcionDetalle, destacada && styles.detalleClaro]}>{detalle}</Text>
       </View>
-      <Text style={styles.chevron}>›</Text>
-    </Pressable>
+      <Icono nombre="chevron-forward" tamano={22} color={destacada ? colors.blanco : colors.azulAccion} />
+    </Presionable>
   );
 }
 
-export default function InicioScreen({ onElegir }: Props) {
+function Paso({ icono, texto }: { icono: NombreIcono; texto: string }) {
+  return (
+    <View style={styles.paso}>
+      <Icono nombre={icono} tamano={18} color={colors.azulAccion} />
+      <Text style={styles.pasoTexto}>{texto}</Text>
+    </View>
+  );
+}
+
+export default function InicioScreen({ nombre, onElegir }: Props) {
+  const primerNombre = nombre.split(/\s+/)[0] ?? nombre;
+
   return (
     <ScrollView contentContainerStyle={styles.contenedor}>
-      <View style={styles.cabecera}>
-        <Logo />
+      <Aparecer estilo={styles.cabecera}>
+        <LogoMarca ancho={72} />
+        <Text style={styles.saludo}>Hola, {primerNombre}</Text>
         <Text style={styles.lema}>Conoce el precio de mercado de un auto y qué revisar antes de comprarlo.</Text>
-      </View>
+      </Aparecer>
 
       <View style={styles.opciones}>
-        <Opcion
-          titulo="Ingresar datos"
-          detalle="Marca, modelo, año y kilometraje."
-          icono={<IconoFormulario />}
-          onPress={() => onElegir('datos')}
-        />
-        <Opcion
-          titulo="Usar una foto"
-          detalle="Sacamos marca, modelo y año de la imagen; tú completas el resto."
-          icono={<IconoCamara />}
-          onPress={() => onElegir('foto')}
-        />
+        <Aparecer retraso={120}>
+          <Opcion
+            titulo="Usar una foto"
+            detalle="Identificamos marca, modelo y año desde la imagen."
+            icono="camera"
+            destacada
+            onPress={() => onElegir('foto')}
+          />
+        </Aparecer>
+        <Aparecer retraso={220}>
+          <Opcion
+            titulo="Ingresar datos"
+            detalle="Marca, modelo, año y kilometraje."
+            icono="create-outline"
+            onPress={() => onElegir('datos')}
+          />
+        </Aparecer>
       </View>
 
-      <Text style={styles.pie}>Precios referenciales en dólares (US$), estimados con un modelo entrenado en el mercado de EE. UU.</Text>
+      <Aparecer retraso={340} estilo={styles.comoFunciona}>
+        <Text style={styles.comoTitulo}>Qué obtienes</Text>
+        <Paso icono="pricetag-outline" texto="Precio estimado y su rango" />
+        <Paso icono="construct-outline" texto="Fallas comunes de ese modelo" />
+        <Paso icono="checkmark-done-outline" texto="Qué revisar primero al comprarlo" />
+      </Aparecer>
+
+      <View style={styles.pie}>
+        <Icono nombre="information-circle-outline" tamano={14} color={colors.textoSuave} />
+        <Text style={styles.pieTexto}>Precios referenciales en US$, de un modelo entrenado con el mercado de EE. UU.</Text>
+      </View>
     </ScrollView>
   );
 }
@@ -83,16 +103,18 @@ const styles = StyleSheet.create({
   contenedor: {
     flexGrow: 1,
     backgroundColor: colors.fondo,
-    paddingTop: margenSuperior + espacio.xl,
+    paddingTop: margenSuperior + espacio.m,
     paddingHorizontal: espacio.l,
     paddingBottom: espacio.l,
   },
-  cabecera: { alignItems: 'center', marginBottom: espacio.xl },
-  lema: { marginTop: espacio.m, fontSize: 15, color: colors.textoSuave, textAlign: 'center', lineHeight: 22, maxWidth: 300 },
+  cabecera: { alignItems: 'center', marginBottom: espacio.l },
+  saludo: { marginTop: espacio.m, fontSize: 26, fontWeight: '800', color: colors.azul, letterSpacing: -0.3 },
+  lema: { marginTop: espacio.xs, fontSize: 15, color: colors.textoSuave, textAlign: 'center', lineHeight: 22, maxWidth: 300 },
   opciones: { gap: espacio.m },
   opcion: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: espacio.m,
     backgroundColor: colors.superficie,
     borderRadius: radio.l,
     borderWidth: 1,
@@ -101,19 +123,24 @@ const styles = StyleSheet.create({
     minHeight: 96,
     ...sombra,
   },
-  opcionPresionada: { backgroundColor: colors.azulClaro },
-  icono: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.azulClaro,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: espacio.m,
-  },
+  opcionDestacada: { backgroundColor: colors.azul, borderColor: colors.azul, shadowOpacity: 0.2 },
   opcionTextos: { flex: 1 },
   opcionTitulo: { fontSize: 18, fontWeight: '700', color: colors.azul },
   opcionDetalle: { fontSize: 14, color: colors.textoSuave, marginTop: 2, lineHeight: 20 },
-  chevron: { fontSize: 30, color: colors.azulAccion, marginLeft: espacio.s },
-  pie: { marginTop: 'auto', paddingTop: espacio.xl, fontSize: 12, color: colors.textoSuave, textAlign: 'center' },
+  textoClaro: { color: colors.blanco },
+  detalleClaro: { color: colors.azulClaro },
+  comoFunciona: {
+    marginTop: espacio.l,
+    padding: espacio.m,
+    borderRadius: radio.l,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borde,
+    gap: 10,
+  },
+  comoTitulo: { fontSize: 13, fontWeight: '700', color: colors.textoSuave, textTransform: 'uppercase', letterSpacing: 0.8 },
+  paso: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pasoTexto: { fontSize: 15, color: colors.texto },
+  pie: { marginTop: 'auto', paddingTop: espacio.l, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  pieTexto: { fontSize: 12, color: colors.textoSuave, textAlign: 'center', flexShrink: 1 },
 });

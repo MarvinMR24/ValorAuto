@@ -1,7 +1,7 @@
 /**
  * Checklist genérico de inspección de un auto usado (ADR-0011).
- * Es el respaldo de GET /revision cuando Gemini no está disponible, no hay
- * GEMINI_API_KEY o la respuesta no cumple el esquema: la pantalla de resultados
+ * Es el respaldo de GET /revision cuando Meta no está disponible, no hay
+ * META_API_KEY o la respuesta no cumple el esquema: la pantalla de resultados
  * nunca queda vacía.
  */
 export const REVISION_GENERICA = {

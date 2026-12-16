@@ -11,11 +11,11 @@ Tasador de autos con IA: ingresa los datos de un auto o sube una foto, y obtén 
 
 1. **Dos formas de tasar** desde la app móvil (React Native + Expo):
    - **Ingresar datos:** marca, modelo, año y kilometraje.
-   - **Usar una foto:** Gemini identifica marca, modelo y año y **prellena el formulario**; el usuario corrige si hace falta y completa el kilometraje.
+   - **Usar una foto:** Meta identifica marca, modelo y año y **prellena el formulario**; el usuario corrige si hace falta y completa el kilometraje.
 2. **Precio de mercado** en milisegundos: no se calcula en el momento. Un modelo XGBoost entrenado sobre 352.005 anuncios reales deja precalculadas 80.520 combinaciones (marca + modelo + año + tipo + kilometraje) en SQLite, y la API solo las lee ([ADR-0003](docs/adr/0003-precalculo-nocturno-vs-tiempo-real.md)).
-3. **Fallas comunes y qué revisar primero** para ese modelo, generadas con Gemini en modo texto, con un checklist genérico de respaldo ([ADR-0011](docs/adr/0011-gemini-checklist-inspeccion.md)).
+3. **Fallas comunes y qué revisar primero** para ese modelo, generadas con Meta en modo texto, con un checklist genérico de respaldo ([ADR-0011](docs/adr/0011-gemini-checklist-inspeccion.md)).
 
-Gemini **nunca** da precios: solo identifica el auto y redacta la revisión ([ADR-0004](docs/adr/0004-gemini-vision-vs-modelo-propio.md)). El precio sale 100 % del modelo propio.
+El precio sale del modelo propio (`precalc.db`), no de Meta: Meta identifica el auto y redacta la revisión ([ADR-0004](docs/adr/0004-gemini-vision-vs-modelo-propio.md), [ADR-0013](docs/adr/0013-meta-muse-spark-y-login-supabase.md)). Solo si el modelo no está en la base, Meta da una **estimación de respaldo**, marcada como tal en la respuesta (`coincidencia: "meta"`) y en la app. El precio y el rango se muestran también en bolivianos con el dólar oficial del día.
 
 **Problema:** tasar un auto usado en Bolivia hoy depende de buscar a mano en catálogos y clasificados, sin una referencia rápida y confiable. Detalle del Product Goal, alcance y backlog en [`docs/contexto/contexto_proyecto.md`](docs/contexto/contexto_proyecto.md). Metodología: CRISP-ML(Q) ([`docs/crisp-mlq.md`](docs/crisp-mlq.md)).
 
@@ -27,7 +27,7 @@ Vista simplificada (C4 completo y secuencia en [`docs/architecture/`](docs/archi
 flowchart LR
     Usuario(["Usuario"]) --> App["App móvil<br/>React Native + Expo SDK 58"]
     App -->|"/catalogo · /identificar<br/>/tasacion/datos · /revision"| API["API<br/>Bun + Express (Docker)"]
-    API -->|"foto 800 px / texto validado"| Gemini[["Google Gemini<br/>+ modelo de respaldo"]]
+    API -->|"foto 800 px / texto validado"| Meta[["Meta (Muse Spark)<br/>+ modelo de respaldo"]]
     API -->|"consulta por modelo"| DB[("precalc.db<br/>SQLite, 80.520 filas")]
     Pipeline["Pipeline de ML<br/>src/model · src/pipeline · scripts/"] -->|"escribe con el modelo Production"| DB
     Pipeline -->|"runs + Model Registry v4"| DagsHub[["DagsHub<br/>DVC + MLflow"]]
@@ -38,7 +38,7 @@ flowchart LR
 |---|---|---|---|
 | App móvil | React Native + Expo SDK 58 (Expo Go) | [`app/`](app/) | [0002](docs/adr/0002-frontend-react-native-expo.md) |
 | API | Bun + Express, Zod, multer + sharp, pino, Swagger | [`src/api/`](src/api/) | [0001](docs/adr/0001-backend-nodejs-express.md) |
-| Componente generativo | Google Gemini (visión + texto) | [`src/api/services/gemini.service.js`](src/api/services/gemini.service.js) | [0004](docs/adr/0004-gemini-vision-vs-modelo-propio.md), [0011](docs/adr/0011-gemini-checklist-inspeccion.md), [0012](docs/adr/0012-exclusion-rag-y-agentes.md) |
+| Componente generativo | Meta Muse Spark (visión + texto) | [`src/api/services/meta.service.js`](src/api/services/meta.service.js) | [0004](docs/adr/0004-gemini-vision-vs-modelo-propio.md), [0011](docs/adr/0011-gemini-checklist-inspeccion.md), [0012](docs/adr/0012-exclusion-rag-y-agentes.md) |
 | Modelo de precio | XGBoost + `model_base` (Scikit-Learn pipeline) | [`src/model/`](src/model/) | [0009](docs/adr/0009-features-condition-cylinders-size.md), [0010](docs/adr/0010-model-base-feature-y-busqueda-por-modelo.md) |
 | Precálculo | SQLite `data/precalc.db` | [`src/pipeline/`](src/pipeline/) | [0003](docs/adr/0003-precalculo-nocturno-vs-tiempo-real.md), [0007](docs/adr/0007-sqlite-lectura-rapida.md) |
 | Tracking / Registry | MLflow en DagsHub | [`scripts/sync_dagshub_model.py`](scripts/sync_dagshub_model.py) | [0005](docs/adr/0005-mlflow-tracking-model-registry.md) |
@@ -63,7 +63,7 @@ Si DVC pide autenticación, ver la [nota de acceso](#acceso-a-dagshub).
 
 ### 2. Configuración y secretos
 ```bash
-cp .env.example .env        # completar: GEMINI_API_KEY, MLFLOW_TRACKING_URI/USERNAME/PASSWORD (token de DagsHub)
+cp .env.example .env        # completar: META_API_KEY, MLFLOW_TRACKING_URI/USERNAME/PASSWORD (token de DagsHub)
 ```
 Variables del API y sus valores vigentes: [`src/api/.env.example`](src/api/.env.example). Usa `BASELINE_MAE=3243` (MAE del modelo vigente). El `.env` nunca se commitea.
 
@@ -103,13 +103,15 @@ docker compose run --rm training                      # pipeline completo con no
 
 ## Pruebas
 
-| Nivel | Qué valida | Comando | Resultado (2026-10-26) |
+| Nivel | Qué valida | Comando | Resultado (2026-12-15) |
 |---|---|---|---|
-| Unitarias + integración (API) | Validaciones, errores 400/404/422/429/503, búsqueda en SQLite, caché, modelo de respaldo de Gemini, optimización de imágenes, **seguridad** (prompt injection, filtro de precios, lista blanca de campos, Helmet) | `docker run --rm -v "$PWD/src/api":/src:ro oven/bun:1.4.4 sh -c "cp -r /src /w && cd /w && bun install --frozen-lockfile --ignore-scripts >/dev/null && bun test"` | **64/64** |
+| Unitarias + integración (API) | Validaciones, errores 400/404/422/429/503, búsqueda en SQLite, caché, modelo de respaldo de Meta, optimización de imágenes, **seguridad** (prompt injection, filtro de precios, lista blanca de campos, Helmet) | `docker run --rm -v "$PWD/src/api":/src:ro oven/bun:1.4.4 sh -c "cp -r /src /w && cd /w && bun install --frozen-lockfile --ignore-scripts >/dev/null && bun test"` | **82/82** |
 | Unitarias (ML) | Configuración de features, limpieza, combinaciones, piso de precio, escritura atómica, esquema de `precalc.db` | `docker compose --profile tools run --rm test-ml` | **26/26** |
-| E2E | App real (build web) → API → precalc.db → resultado en pantalla; foto real → Gemini → precio → revisión | `cd tests/e2e && npm install && npx playwright install chromium && npm run build:app && npm test` | **4/4** |
-| Smoke | Despliegue levantado: salud, catálogo, tasación, revisión y errores | `scripts/smoke_test.sh [URL]` (con foto real: `CON_GEMINI=1 scripts/smoke_test.sh`) | **OK** |
-| Golden set (IA generativa) | Exactitud de Gemini sobre 28 fotos etiquetadas (marca, modelo, año, 422/503, latencia) | `docker compose --profile tools run --rm test-ml python tests/golden_set/evaluar_golden_set.py` | marca+modelo **100 %**, año ±1 **82 %** |
+| E2E | App real (build web) → API → precalc.db → resultado en pantalla; foto real → Meta → precio → revisión | `cd tests/e2e && npm install && npx playwright install chromium && npm run build:app && npm test` | **4/4** |
+| Smoke | Despliegue levantado: salud, catálogo, tasación, revisión y errores | `scripts/smoke_test.sh [URL]` (con foto real: `CON_META=1 scripts/smoke_test.sh`) | **OK** |
+| Golden set (IA generativa) | Exactitud de Meta sobre 28 fotos etiquetadas (marca, modelo, año, 422/503, latencia) | `docker compose --profile tools run --rm test-ml python tests/golden_set/evaluar_golden_set.py` | marca+modelo **100 %**, año ±1 **75 %** (2026-12-15) |
+
+Smoke, E2E y golden set no tienen sesión de Google: levantar el backend con `AUTH_REQUIRED=false docker compose up -d api` (el build web del E2E entra sin login con `EXPO_PUBLIC_SALTAR_LOGIN=true`). Para el uso normal, `docker compose up -d api` exige login. Comandos en [`tests/readme.comands.md`](tests/readme.comands.md).
 
 Detalle de las pruebas E2E en [`tests/e2e/`](tests/e2e/). Con Node 26, el E2E necesita Playwright 1.63 (ya fijado en su `package.json`).
 
@@ -136,7 +138,7 @@ Experimentos que no mejoraron y quedaron documentados: `cylinders` numérico en 
 
 **Limitaciones declaradas** (ver el [risk register](docs/risk-register.md)):
 - El dataset es del mercado de EE. UU., no del boliviano (R2).
-- Gemini acierta marca y modelo en 28/28 fotos del golden set, pero el **año** solo en el 82 % con ±1 año, y su confianza no avisa cuándo se equivoca: por eso el formulario es editable ([evaluación](docs/evidence/golden-set-vision.md), R3/R21).
+- Meta acierta marca y modelo en 28/28 fotos del golden set, pero el **año** solo en el 75 % con ±1 año (64 % exacto), y su confianza no avisa cuándo se equivoca: por eso el formulario es editable ([evaluación](docs/evidence/golden-set-vision.md), R3/R21).
 
 ## Estructura
 

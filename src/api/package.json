@@ -12,7 +12,6 @@
     "seed": "bun run scripts/seed_demo_db.js"
   },
   "dependencies": {
-    "@google/genai": "^2.31.0",
     "better-sqlite3": "^11.8.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -20,6 +19,7 @@
     "express-rate-limit": "^8.7.1",
     "fuse.js": "^7.5.0",
     "helmet": "^8.3.0",
+    "jose": "^6.3.1",
     "lru-cache": "^11.5.3",
     "multer": "^1.4.5-lts.1",
     "pino": "^10.4.0",
@@ -32,7 +32,8 @@
     "valorauto",
     "express",
     "bun",
-    "gemini",
+    "meta",
+    "supabase",
     "sqlite",
     "mlops"
   ],

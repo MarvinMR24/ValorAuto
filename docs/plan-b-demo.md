@@ -8,7 +8,7 @@ La guía de defensa pide un plan B que **preserve la transparencia sin maquillar
 |---|---|---|
 | 1. Versión congelada | `git checkout <tag de defensa>` (el tag acordado por el equipo) | El mismo commit que se probó |
 | 2. Backend arriba | `docker compose up -d api` y luego `docker compose ps` | `valorauto-api` en *healthy* |
-| 3. Smoke test | `CON_GEMINI=1 scripts/smoke_test.sh` | `OK: todo responde como se espera.` |
+| 3. Smoke test | `CON_META=1 scripts/smoke_test.sh` | `OK: todo responde como se espera.` |
 | 4. IP de la red del aula | `ipconfig getifaddr en0` y actualizar `app/.env` | La IP coincide con `EXPO_PUBLIC_API_URL` |
 | 5. App | `cd app && npx expo start -c` y escanear el QR con Expo Go (SDK 58) | Abre la pantalla de inicio |
 | 6. Smoke desde la IP del teléfono | `scripts/smoke_test.sh http://<IP>:3000` | OK (así se descarta el firewall) |
@@ -19,7 +19,7 @@ La guía de defensa pide un plan B que **preserve la transparencia sin maquillar
 
 | Falla | Qué se ve | Plan B (transparente) |
 |---|---|---|
-| **Gemini saturado o caído** (`high demand`, 503) | La app muestra "El servicio de identificación por foto no está disponible ahora" | Se muestra el mensaje real y el log (`docker compose logs api \| grep Gemini`): primero se intenta el modelo de respaldo y después se responde 503. Se sigue con **"Ingresar datos"**, que no depende de Gemini (precio desde `precalc.db`). La revisión cae al checklist genérico marcado como tal. Es la degradación diseñada (R4). |
+| **Meta saturado o caído** (`high demand`, 503) | La app muestra "El servicio de identificación por foto no está disponible ahora" | Se muestra el mensaje real y el log (`docker compose logs api \| grep Meta`): primero se intenta el modelo de respaldo y después se responde 503. Se sigue con **"Ingresar datos"**, que no depende de Meta (precio desde `precalc.db`). La revisión cae al checklist genérico marcado como tal. Es la degradación diseñada (R4). |
 | **El teléfono no llega al backend** (cambió la red o hay firewall) | "No se pudo conectar con el servidor" | 1) `ipconfig getifaddr en0`, corregir `app/.env` y correr `npx expo start -c`. 2) Si la red del aula aísla los dispositivos, usar el hotspot del celular con la Mac conectada a él. 3) Como último recurso, `npx expo start --web` en la Mac (la misma app en el navegador contra el mismo backend), aclarando que es la versión web. |
 | **Expo Go no abre el proyecto** | Error de SDK o de bundle | Actualizar Expo Go (SDK 58) o usar `npx expo start --tunnel`. Si no se resuelve: correr el E2E en vivo (`cd tests/e2e && npm test`), que recorre la misma interfaz en un navegador real contra el backend real, y abrir el reporte HTML (`npx playwright show-report reporte`). |
 | **Docker no arranca** | `docker compose ps` vacío | Abrir Docker Desktop y correr `docker compose up -d api`; en ~10 s queda *healthy*. Mientras tanto, mostrar `GET /docs` (Swagger) apenas esté arriba. |

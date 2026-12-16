@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { config } from '../config/config.js';
 
 /**
- * Servicio de Caché en Memoria para Inferencia de Gemini
+ * Servicio de Caché en Memoria para Inferencia de visión (Meta)
  *
  * Utiliza LRUCache indexada por el hash criptográfico SHA-256 del búfer de la imagen.
  * Si dos peticiones envían la misma imagen en la sesión, se reutiliza el resultado estructurado
@@ -53,7 +53,7 @@ export class CacheService {
    * Guarda el resultado de extracción en caché.
    *
    * @param {string} hash - Hash SHA-256 de la imagen
-   * @param {object} data - Datos extraídos por Gemini
+   * @param {object} data - Datos extraídos por la visión (Meta)
    */
   set(hash, data) {
     if (!hash || !data) return;
