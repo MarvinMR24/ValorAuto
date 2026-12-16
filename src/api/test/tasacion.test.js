@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll } from 'bun:test';
 import { sqliteService } from '../services/sqlite.service.js';
-import { GeminiVisionService, geminiService } from '../services/gemini.service.js';
+import { MetaVisionService, metaService } from '../services/meta.service.js';
 import { cacheService } from '../services/cacheService.js';
 import { normalizeManufacturer, normalizeModel, normalizeText, fuzzyMatch, normalizeVehicleType } from '../utils/normalizer.js';
 import { server } from '../index.js';
@@ -162,8 +162,8 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
     });
   });
 
-  describe('Servicio de Visión Gemini (GeminiVisionService)', () => {
-    const service = new GeminiVisionService();
+  describe('Servicio de Visión Meta (MetaVisionService)', () => {
+    const service = new MetaVisionService();
 
     it('debe validar y parsear un JSON válido con confianza suficiente', () => {
       const validJson = JSON.stringify({
@@ -209,7 +209,7 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
       expect(data.service).toBe('ValorAuto REST API');
       expect(data.database).toBeDefined();
       expect(data.database.status).toBe('connected');
-      expect(data.geminiApi).toBeDefined();
+      expect(data.metaApi).toBeDefined();
       expect(data.cache).toBeDefined();
       expect(data.memory).toBeDefined();
       expect(data.uptimeSeconds).toBeGreaterThanOrEqual(0);
@@ -293,8 +293,8 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
     });
 
     it('POST /tasacion con imagen WEBP válida debe ser aceptada', async () => {
-      const originalIdentify = geminiService.identifyVehicle;
-      geminiService.identifyVehicle = async () => ({
+      const originalIdentify = metaService.identifyVehicle;
+      metaService.identifyVehicle = async () => ({
         manufacturer: 'toyota',
         model: 'corolla',
         year: 2015,
@@ -317,13 +317,13 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
         const data = await res.json();
         expect(data.marca).toBe('toyota');
       } finally {
-        geminiService.identifyVehicle = originalIdentify;
+        metaService.identifyVehicle = originalIdentify;
       }
     });
 
     it('POST /tasacion flujo completo exitoso (200 OK) mockeando visión y validando métricas', async () => {
-      const originalIdentify = geminiService.identifyVehicle;
-      geminiService.identifyVehicle = async () => ({
+      const originalIdentify = metaService.identifyVehicle;
+      metaService.identifyVehicle = async () => ({
         manufacturer: 'toyota',
         model: 'corolla',
         year: 2015,
@@ -360,13 +360,13 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
         expect(res.headers.get('x-response-time-ms')).toBeDefined();
         expect(res.headers.get('x-vision-cache')).toBeDefined();
       } finally {
-        geminiService.identifyVehicle = originalIdentify;
+        metaService.identifyVehicle = originalIdentify;
       }
     });
 
     it('POST /tasacion combinación no precalculada debe responder 404', async () => {
-      const originalIdentify = geminiService.identifyVehicle;
-      geminiService.identifyVehicle = async () => ({
+      const originalIdentify = metaService.identifyVehicle;
+      metaService.identifyVehicle = async () => ({
         manufacturer: 'peugeot',
         model: '208',
         year: 2023,
@@ -389,13 +389,13 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
         const data = await res.json();
         expect(data.error).toBe('combinacion_no_precalculada');
       } finally {
-        geminiService.identifyVehicle = originalIdentify;
+        metaService.identifyVehicle = originalIdentify;
       }
     });
 
     it('POST /tasacion vehículo no identificado por visión debe responder 422', async () => {
-      const originalIdentify = geminiService.identifyVehicle;
-      geminiService.identifyVehicle = async () => {
+      const originalIdentify = metaService.identifyVehicle;
+      metaService.identifyVehicle = async () => {
         const err = new Error('No se pudo identificar el vehículo');
         err.code = 'vehiculo_no_identificado';
         err.statusCode = 422;
@@ -417,7 +417,7 @@ describe('ValorAuto API - Tests Unitarios e Integración', () => {
         const data = await res.json();
         expect(data.error).toBe('vehiculo_no_identificado');
       } finally {
-        geminiService.identifyVehicle = originalIdentify;
+        metaService.identifyVehicle = originalIdentify;
       }
     });
 

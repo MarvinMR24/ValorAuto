@@ -1,5 +1,6 @@
-import { geminiService } from '../services/gemini.service.js';
+import { metaService } from '../services/meta.service.js';
 import { pricingService } from '../services/pricingService.js';
+import { tipoCambioService, TipoCambioService } from '../services/tipoCambio.service.js';
 import { logger } from '../utils/logger.js';
 
 /**
@@ -89,6 +90,17 @@ export async function responderPrecio(res, {
   res.setHeader('X-Response-Time-Ms', totalDurationMs.toString());
   res.setHeader('X-Vision-Cache', fromCache ? 'HIT' : 'MISS');
 
+  // Precio y rango también en bolivianos con el dólar oficial del día (null si no hay tipo de cambio)
+  const tipoCambio = await tipoCambioService.obtener();
+  const bolivianos = tipoCambio
+    ? {
+        precio_estimado: TipoCambioService.aBolivianos(priceResult.precio_estimado, tipoCambio.bs_por_usd),
+        precio_min: TipoCambioService.aBolivianos(priceResult.precio_min, tipoCambio.bs_por_usd),
+        precio_max: TipoCambioService.aBolivianos(priceResult.precio_max, tipoCambio.bs_por_usd),
+        tipo_cambio: tipoCambio,
+      }
+    : null;
+
   // 4. Respuesta exitosa (200 OK) respetando el contrato de spec.md
   return res.status(200).json({
     marca: manufacturer,
@@ -101,6 +113,7 @@ export async function responderPrecio(res, {
     coincidencia: priceResult.coincidencia,
     confianza_vision: confidence,
     fuente_precio: priceResult.fuente,
+    bolivianos,
     _metricas: {
       duracion_total_ms: totalDurationMs,
       duracion_vision_ms: visionDurationMs,
@@ -114,7 +127,7 @@ export async function responderPrecio(res, {
  * Controlador para la ruta POST /tasacion.
  * Orquesta la secuencia con observabilidad y logging estructurado:
  * 1. Validación de entrada (a cargo del middleware Zod).
- * 2. Identificación del vehículo con Gemini Vision + Caching SHA-256 (ADR-0004).
+ * 2. Identificación del vehículo con Meta (Muse Spark) + Caching SHA-256 (ADR-0004).
  * 3. Estimación de precio mediante PricingService + SQLite (ADR-0003, ADR-0007).
  * 4. Respuesta estructurada al cliente con métricas de latencia de cada fase.
  */
@@ -140,12 +153,12 @@ export async function tasarVehiculo(req, res, next) {
       });
     }
 
-    // 2. Identificación del vehículo mediante Gemini Vision con Caching por Hash (ADR-0004)
+    // 2. Identificación del vehículo mediante Meta (Muse Spark) con Caching por Hash (ADR-0004)
     let visionResult;
     try {
-      visionResult = await geminiService.identifyVehicle(file.buffer, file.mimetype);
+      visionResult = await metaService.identifyVehicle(file.buffer, file.mimetype);
     } catch (visionErr) {
-      // 400: Gemini rechazó la imagen (INVALID_ARGUMENT), no tiene sentido reintentar
+      // 400: Meta rechazó la imagen (HTTP 400), no tiene sentido reintentar
       if (visionErr.code === 'imagen_invalida') {
         return res.status(400).json({ error: 'imagen_invalida', message: visionErr.message });
       }
@@ -231,7 +244,7 @@ export default tasarVehiculo;
 
 /**
  * Controlador de POST /tasacion/datos: flujo "Ingresar datos" de la app.
- * Mismo contrato de respuesta que POST /tasacion, sin llamada a Gemini.
+ * Mismo contrato de respuesta que POST /tasacion, sin llamada a la IA.
  */
 export async function tasarConDatos(req, res) {
   const requestStartTime = performance.now();

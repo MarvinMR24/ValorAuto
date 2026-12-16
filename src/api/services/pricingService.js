@@ -1,5 +1,5 @@
 import { sqliteService } from './sqlite.service.js';
-import { geminiService } from './gemini.service.js';
+import { metaService } from './meta.service.js';
 import { config } from '../config/config.js';
 import { normalizeManufacturer, normalizeVehicleType } from '../utils/normalizer.js';
 
@@ -11,8 +11,8 @@ import { normalizeManufacturer, normalizeVehicleType } from '../utils/normalizer
  *
  * Arquitectura (ADR-0001, ADR-0003, ADR-0007):
  * 1. Consulta primaria: Tabla de precios precalculados en SQLite (data/precalc.db).
- * 2. Respaldo: si el modelo exacto no está precalculado, Gemini estima el precio de
- *    mercado en EE. UU. (USD); si Gemini falla, promedio precalculado de marca+año.
+ * 2. Respaldo: si el modelo exacto no está precalculado, Meta estima el precio de
+ *    mercado en EE. UU. (USD); si Meta falla, promedio precalculado de marca+año.
  * 3. Comportamiento provisional / Mock: Estimación basada en depreciación heurística
  *    cuando la base de precálculo aún no incluye la combinación solicitada o está en desarrollo.
  *
@@ -23,9 +23,9 @@ import { normalizeManufacturer, normalizeVehicleType } from '../utils/normalizer
 export class PricingService {
   constructor() {
     this.sqliteService = sqliteService;
-    this.geminiService = geminiService;
-    // Respaldo con Gemini cuando el modelo no está precalculado (PRICE_GEMINI_FALLBACK=false lo apaga)
-    this.allowGeminiFallback = process.env.PRICE_GEMINI_FALLBACK !== 'false';
+    this.metaService = metaService;
+    // Respaldo con Meta cuando el modelo no está precalculado (PRICE_META_FALLBACK=false lo apaga)
+    this.allowMetaFallback = process.env.PRICE_META_FALLBACK !== 'false';
     this.baselineMae = config.model?.baselineMae || 3243;
     // Permite activar o desactivar el mock fallback (útil para pruebas y desarrollo continuo)
     this.allowMockFallback = process.env.ALLOW_PRICE_FALLBACK === 'true' || process.env.NODE_ENV === 'test_fallback';
@@ -88,12 +88,12 @@ export class PricingService {
     }
 
     // --------------------------------------------------------------------------
-    // 2. RESPALDO: el modelo no está precalculado -> se pregunta a Gemini el precio
+    // 2. RESPALDO: el modelo no está precalculado -> se pregunta a Meta el precio
     //    de mercado en EE. UU. (USD), el mismo mercado del dataset de Craigslist.
     // --------------------------------------------------------------------------
-    if (this.allowGeminiFallback && normModel) {
+    if (this.allowMetaFallback && normModel) {
       const rangoKm = this.sqliteService.discretizeOdometer(normOdometer);
-      const gemini = await this.geminiService.estimateUsMarketPrice({
+      const meta = await this.metaService.estimateUsMarketPrice({
         marca: normManufacturer,
         modelo: normModel,
         anio: normYear,
@@ -102,24 +102,24 @@ export class PricingService {
         tipo: normType,
       });
 
-      if (gemini) {
+      if (meta) {
         const pricingDurationMs = Math.round((performance.now() - startTime) * 100) / 100;
         return {
-          ...gemini,
+          ...meta,
           rango_km: rangoKm,
-          coincidencia: 'gemini',
-          fuente: 'gemini_estimacion',
+          coincidencia: 'meta',
+          fuente: 'meta_estimacion',
           pricingDurationMs,
           detalles: {
             mercado: 'EE. UU. (USD)',
-            nota: 'Modelo no precalculado: estimación de Gemini, no del modelo propio.',
+            nota: 'Modelo no precalculado: estimación de Meta (Muse Spark), no del modelo propio.',
           },
         };
       }
     }
 
     // --------------------------------------------------------------------------
-    // 3. Si Gemini no responde, se usa el promedio precalculado de marca+año(+tipo)
+    // 3. Si Meta no responde, se usa el promedio precalculado de marca+año(+tipo)
     // --------------------------------------------------------------------------
     if (sqliteResult) {
       return desdeSqlite();

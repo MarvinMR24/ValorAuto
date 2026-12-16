@@ -7,7 +7,7 @@
 
 - [x] 2.1 Definir/validar el esquema de salida `{marca, modelo, anio, confianza}` de `src/vision` y verificar con un test que un JSON fuera de esquema es detectado
 - [x] 2.2 Implementar el umbral de confianza (0.6, configurable) en `src/api` y verificar con pruebas que `confianza < 0.6` responde `422` con `error: "vehiculo_no_identificado"`
-- [x] 2.3 Implementar timeout configurable (25s por defecto — ajustado, ver design.md) en la llamada a Gemini y verificar con un test (mock de latencia/error 5xx) que responde `503` con `error: "vision_no_disponible"`
+- [x] 2.3 Implementar timeout configurable (25s por defecto — ajustado, ver design.md) en la llamada a Meta y verificar con un test (mock de latencia/error 5xx) que responde `503` con `error: "vision_no_disponible"`
 
 ## 3. Consulta a la tabla precalculada (src/api)
 
@@ -17,12 +17,12 @@
 ## 4. Respuesta exitosa y contrato del endpoint
 
 - [x] 4.1 Implementar `POST /tasacion` end-to-end (entrada válida -> visión -> tabla precalculada -> respuesta `200`) y verificar con un test de integración que la respuesta exitosa incluye `marca`, `modelo`, `anio`, `precio_estimado`, `precio_min`, `precio_max`
-- [x] 4.2 Verificar que ninguna credencial ni llave de la API de Gemini queda en el repositorio (revisión manual + `git diff` antes del PR, regla de `docs/team_charter.md`)
+- [x] 4.2 Verificar que ninguna credencial ni llave de la API de Meta queda en el repositorio (revisión manual + `git diff` antes del PR, regla de `docs/team_charter.md`)
 
 ## 5. QA
 
 - [x] 5.1 Cubrir con pruebas automatizadas los 5 casos de error de `specs/tasacion/spec.md` (kilometraje inválido, imagen inválida, vehículo no identificado, visión no disponible, combinación no precalculada) y verificar que todos pasan en CI/local
-- [ ] 5.2 *(parcial: p95 del backend con Gemini simulado = 1 ms; falta medir con Gemini real y GEMINI_API_KEY configurada)* Medir latencia p95 del endpoint en un set de prueba local y registrar el resultado frente al SLA propuesto en `requirements/REQ-001-validado.md` (p95 < 5s) como evidencia, no como bloqueo
+- [ ] 5.2 *(parcial: p95 del backend con Meta simulado = 1 ms; falta medir con Meta real y META_API_KEY configurada)* Medir latencia p95 del endpoint en un set de prueba local y registrar el resultado frente al SLA propuesto en `requirements/REQ-001-validado.md` (p95 < 5s) como evidencia, no como bloqueo
 
 ## 6. Búsqueda por modelo y calidad del precálculo (ADR-0010)
 

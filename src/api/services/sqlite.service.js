@@ -127,7 +127,7 @@ export class SqlitePrecalcService {
    *
    * Niveles de coincidencia (campo `coincidencia` del resultado):
    * - 'modelo': existe el modelo; se toma su configuración representativa
-   *   (la que comparte el tipo de carrocería de Gemini, si hay; si no, la de más anuncios).
+   *   (la que comparte el tipo de carrocería que reporta la IA, si hay; si no, la de más anuncios).
    * - 'marca_anio_tipo' / 'marca_anio': el modelo no está en la tabla; promedio
    *   ponderado por n_anuncios de la marca+año (y tipo si coincide). Sigue siendo
    *   precio precalculado (ADR-0003), solo que menos específico.

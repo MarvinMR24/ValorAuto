@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import { config } from '../config/config.js';
 import { cacheService } from './cacheService.js';
 import { normalizeText, normalizeVehicleType } from '../utils/normalizer.js';
@@ -7,8 +6,17 @@ import { REVISION_GENERICA } from './revisionGenerica.js';
 import { LRUCache } from 'lru-cache';
 
 /**
+ * Servicio de IA de ValorAuto sobre la Meta Model API (Muse Spark), ADR-0013.
+ * Reemplaza al proveedor anterior (ADR-0013) con la misma interfaz:
+ * - identifyVehicle: marca, modelo y año a partir de una foto (nunca precios).
+ * - generateInspectionTips: fallas comunes y puntos a revisar (GET /revision).
+ * - estimateUsMarketPrice: respaldo de precio cuando el modelo no está en precalc.db.
+ *
+ * La API es compatible con Chat Completions: POST {META_BASE_URL}/chat/completions.
+ */
+
+/**
  * Tipo MIME real según los magic bytes de la imagen (JPEG, PNG, WEBP), o null.
- * Portado de la rama sam.
  */
 export function detectMimeFromMagicBytes(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
@@ -19,8 +27,8 @@ export function detectMimeFromMagicBytes(buf) {
 }
 
 /**
- * Salvaguarda de salida (ADR-0004 / ADR-0011): Gemini nunca debe dar precios. Si un ítem
- * de la revisión menciona montos de dinero o valor de mercado, se descarta.
+ * Salvaguarda de salida (ADR-0004 / ADR-0011): la revisión nunca debe dar precios. Si un ítem
+ * menciona montos de dinero o valor de mercado, se descarta.
  */
 const PATRON_PRECIO = /(\$|US\$|usd|d[oó]lar|bolivian|\bbs\.?\s?\d|precio|valor de mercado|cotiza|tasaci[oó]n|cu[eé]sta|vale\s+(unos|alrededor|aprox))/i;
 
@@ -28,52 +36,72 @@ export function mencionaPrecio(item) {
   return PATRON_PRECIO.test(`${item?.titulo ?? ''} ${item?.detalle ?? ''}`);
 }
 
-/** 400 / INVALID_ARGUMENT de Gemini: nunca se reintenta. */
+/** 400 de la API (petición o imagen rechazada): nunca se reintenta. */
 export function isBadRequestError(err) {
   if (!err) return false;
-  const msg = String(err.message || '');
-  return (
-    err.status === 400 ||
-    err.statusCode === 400 ||
-    err.status === 'INVALID_ARGUMENT' ||
-    msg.includes('INVALID_ARGUMENT') ||
-    /"code":\s*400/.test(msg)
-  );
+  return err.status === 400 || err.statusCode === 400;
 }
 
-/** Errores transitorios de Gemini (429 / 503): ameritan probar el modelo de respaldo. */
+/** Errores transitorios (429 / 5xx de pasarela): ameritan probar el modelo de respaldo. */
 export function isRetryableError(err) {
   if (!err || isBadRequestError(err)) return false;
-  const msg = String(err.message || '');
-  return (
-    [429, 503].includes(err.status) ||
-    [429, 503].includes(err.statusCode) ||
-    ['RESOURCE_EXHAUSTED', 'UNAVAILABLE'].includes(err.status) ||
-    /\b(429|503)\b|RESOURCE_EXHAUSTED|UNAVAILABLE/.test(msg)
-  );
+  return [429, 500, 502, 503, 504].includes(err.status) || err.name === 'TypeError'; // TypeError: falla de red de fetch
 }
 
-export class GeminiVisionService {
+/**
+ * Cliente mínimo de la Meta Model API con fetch (sin SDK).
+ * complete() devuelve el texto de la respuesta; ante un HTTP no exitoso lanza un error con `status`.
+ */
+export function crearClienteMeta({ apiKey, baseUrl, reasoningEffort }) {
+  return {
+    async complete({ model, messages }) {
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages,
+          response_format: { type: 'json_object' },
+          ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const cuerpo = (await res.text().catch(() => '')).slice(0, 300);
+        const err = new Error(`Meta API respondió ${res.status}: ${cuerpo}`);
+        err.status = res.status;
+        throw err;
+      }
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content ?? '';
+    },
+  };
+}
+
+const quitarMarkdown = (texto) =>
+  texto.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+
+export class MetaVisionService {
   constructor() {
-    this.apiKey = config.gemini.apiKey;
-    this.modelName = config.gemini.model;
-    this.confidenceThreshold = config.gemini.confidenceThreshold;
-    this.timeoutMs = config.gemini.timeoutMs;
+    this.apiKey = config.meta.apiKey;
+    this.modelName = config.meta.model;
+    this.fallbackModel = config.meta.fallbackModel;
+    this.confidenceThreshold = config.meta.confidenceThreshold;
+    this.timeoutMs = config.meta.timeoutMs;
     this.cache = cacheService;
     this.tipsCache = new LRUCache({ max: 500, ttl: config.cache?.ttlMs || 24 * 60 * 60 * 1000 });
 
-    if (this.apiKey) {
-      // Sin reintentos ocultos del SDK: los reintentos los decide _generarConRespaldo (solo 429/503).
-      this.ai = new GoogleGenAI({ apiKey: this.apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
-    } else {
-      this.ai = null;
-    }
+    this.client = this.apiKey
+      ? crearClienteMeta({
+          apiKey: this.apiKey,
+          baseUrl: config.meta.baseUrl,
+          reasoningEffort: config.meta.reasoningEffort,
+        })
+      : null;
   }
 
   /**
-   * Procesa la imagen del vehículo con Gemini Vision implementando caching por hash SHA-256.
-   * ADR-0004: Gemini se usa EXCLUSIVAMENTE para clasificar marca, modelo y año.
-   * NUNCA debe estimar precios.
+   * Identifica marca, modelo y año a partir de una foto, con caché por hash SHA-256.
+   * ADR-0004: la IA se usa EXCLUSIVAMENTE para clasificar; NUNCA estima precios aquí.
    *
    * @param {Buffer} imageBuffer - Buffer de la imagen cargada
    * @param {string} mimeType - Formato MIME (ej: image/jpeg, image/png, image/webp)
@@ -81,28 +109,19 @@ export class GeminiVisionService {
    */
   async identifyVehicle(imageBuffer, mimeType = 'image/jpeg') {
     const startTime = performance.now();
-
-    // 1. Cálculo del hash criptográfico SHA-256 para el sistema de caching
     const imageHash = this.cache.generateImageHash(imageBuffer);
 
-    // 2. Comprobación en caché en memoria (LRU Cache)
     if (imageHash) {
       const cachedResult = this.cache.get(imageHash);
       if (cachedResult) {
         const cacheDurationMs = Math.round((performance.now() - startTime) * 100) / 100;
-        logger.info({ imageHash, durationMs: cacheDurationMs }, '[GeminiVision] Cache HIT: Extracción recuperada de memoria');
-        return {
-          ...cachedResult,
-          fromCache: true,
-          visionDurationMs: cacheDurationMs,
-          imageHash,
-        };
+        logger.info({ imageHash, durationMs: cacheDurationMs }, '[MetaVision] Cache HIT: identificación recuperada de memoria');
+        return { ...cachedResult, fromCache: true, visionDurationMs: cacheDurationMs, imageHash };
       }
     }
 
-    // 3. Verificación de credenciales si hubo cache-miss
-    if (!this.ai) {
-      const err = new Error('La variable de entorno GEMINI_API_KEY no está configurada.');
+    if (!this.client) {
+      const err = new Error('La variable de entorno META_API_KEY no está configurada.');
       err.code = 'vision_no_disponible';
       err.statusCode = 503;
       throw err;
@@ -126,43 +145,28 @@ REGLAS ESTRICTAS DE RESPUESTA:
 4. Si la imagen NO corresponde a un automóvil, es ilegible, borrosa o no es posible determinar la marca y modelo con suficiente certeza, asigna "confidence": 0.0 o valores null.
 `.trim();
 
-    const base64Image = imageBuffer.toString('base64');
     // El tipo real sale de la cabecera binaria cuando se puede (más fiable que el Content-Type del cliente)
     const mimeReal = detectMimeFromMagicBytes(imageBuffer) || mimeType;
+    const dataUrl = `data:${mimeReal};base64,${imageBuffer.toString('base64')}`;
 
     const callPromise = (async () => {
       try {
-        const response = await this._generarConRespaldo({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: mimeReal,
-                    data: base64Image,
-                  },
-                },
-                {
-                  text: promptText,
-                },
-              ],
-            },
-          ],
-          config: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
+        const rawText = await this._generarConRespaldo([
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: promptText },
+              { type: 'image_url', image_url: { url: dataUrl } },
+            ],
           },
-        });
-
-        const rawText = response.text || '';
+        ]);
         return this._parseAndValidateResponse(rawText);
       } catch (err) {
         if (err.code === 'vehiculo_no_identificado' || err.code === 'vision_format_error') {
           throw err;
         }
 
-        // 400 / INVALID_ARGUMENT: la imagen fue rechazada por Gemini; reintentar no sirve
+        // 400: la API rechazó la imagen o la petición; reintentar no sirve
         if (isBadRequestError(err)) {
           const imagenError = new Error('La imagen fue rechazada por el servicio de visión. Prueba con otra foto JPG o PNG.');
           imagenError.code = 'imagen_invalida';
@@ -186,28 +190,22 @@ REGLAS ESTRICTAS DE RESPUESTA:
     });
     const visionDurationMs = Math.round((performance.now() - startTime) * 100) / 100;
 
-    // Guardar en caché el resultado exitoso
     if (imageHash) {
       this.cache.set(imageHash, result);
-      logger.info({ imageHash, durationMs: visionDurationMs }, '[GeminiVision] Cache MISS: Inferencia visual guardada en caché');
+      logger.info({ imageHash, durationMs: visionDurationMs }, '[MetaVision] Cache MISS: identificación guardada en caché');
     }
 
-    return {
-      ...result,
-      fromCache: false,
-      visionDurationMs,
-      imageHash,
-    };
+    return { ...result, fromCache: false, visionDurationMs, imageHash };
   }
 
   /**
    * Genera fallas comunes y puntos a revisar primero para un vehículo (ADR-0011).
-   * Solo texto, sin imagen. Gemini NUNCA da precios (ADR-0004).
+   * Solo texto, sin imagen. NUNCA da precios (ADR-0004).
    * Resultado cacheado por marca|modelo|año. Ante cualquier falla devuelve el
    * checklist genérico (REVISION_GENERICA) con fuente 'generico': nunca lanza.
    *
    * @param {{ marca: string, modelo: string, anio: number }} vehiculo
-   * @returns {Promise<{ fallas_comunes: Array<{titulo: string, detalle: string, severidad: string}>, revisar_primero: Array<{titulo: string, detalle: string}>, fuente: 'gemini' | 'generico' }>}
+   * @returns {Promise<{ fallas_comunes: Array<{titulo: string, detalle: string, severidad: string}>, revisar_primero: Array<{titulo: string, detalle: string}>, fuente: 'meta' | 'generico' }>}
    */
   async generateInspectionTips({ marca, modelo, anio }) {
     const key = `${normalizeText(String(marca))}|${normalizeText(String(modelo))}|${Number(anio)}`;
@@ -215,7 +213,7 @@ REGLAS ESTRICTAS DE RESPUESTA:
     if (cached) return cached;
 
     const generico = { ...REVISION_GENERICA, fuente: 'generico' };
-    if (!this.ai) return generico;
+    if (!this.client) return generico;
 
     const promptText = `
 Eres un mecánico experto en autos usados que asesora a compradores para el sistema ValorAuto.
@@ -236,18 +234,13 @@ REGLAS:
 `.trim();
 
     try {
-      const response = await this._withTimeout(
-        this._generarConRespaldo({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          config: { responseMimeType: 'application/json', temperature: 0.2 },
-        })
-      );
-      const tips = this._parseInspectionTips(response.text || '');
-      const result = { ...tips, fuente: 'gemini' };
+      const rawText = await this._withTimeout(this._generarConRespaldo([{ role: 'user', content: promptText }]));
+      const tips = this._parseInspectionTips(rawText || '');
+      const result = { ...tips, fuente: 'meta' };
       this.tipsCache.set(key, result);
       return result;
     } catch (err) {
-      logger.warn({ error: err.message, vehiculo: key }, '[GeminiVision] Revisión no disponible, se usa checklist genérico');
+      logger.warn({ error: err.message, vehiculo: key }, '[MetaVision] Revisión no disponible, se usa checklist genérico');
       return generico;
     }
   }
@@ -255,7 +248,7 @@ REGLAS:
   /**
    * Estima el precio de mercado de un auto usado en EE. UU. (USD) cuando el modelo
    * no está en precalc.db. Es la ÚNICA excepción a ADR-0004: solo la usa
-   * PricingService como respaldo y el resultado sale marcado con fuente 'gemini_estimacion'.
+   * PricingService como respaldo y el resultado sale marcado con fuente 'meta_estimacion'.
    * El mercado de referencia es el del dataset (anuncios de Craigslist, EE. UU.).
    * Resultado cacheado por marca|modelo|año|tipo|rango_km. Ante cualquier falla devuelve null: nunca lanza.
    *
@@ -263,7 +256,7 @@ REGLAS:
    * @returns {Promise<{ precio_estimado: number, precio_min: number, precio_max: number } | null>}
    */
   async estimateUsMarketPrice({ marca, modelo, anio, kilometraje, rangoKm = kilometraje, tipo = null }) {
-    if (!this.ai || !marca || !modelo || !anio) return null;
+    if (!this.client || !marca || !modelo || !anio) return null;
 
     const key = `precio|${normalizeText(String(marca))}|${normalizeText(String(modelo))}|${Number(anio)}|${tipo || ''}|${rangoKm}`;
     const cached = this.tipsCache.get(key);
@@ -288,24 +281,18 @@ REGLAS:
 `.trim();
 
     try {
-      const response = await this._withTimeout(
-        this._generarConRespaldo({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          config: { responseMimeType: 'application/json', temperature: 0.1 },
-        })
-      );
-      const result = this._parsePriceEstimate(response.text || '');
+      const rawText = await this._withTimeout(this._generarConRespaldo([{ role: 'user', content: promptText }]));
+      const result = this._parsePriceEstimate(rawText || '');
       if (result) this.tipsCache.set(key, result);
       return result;
     } catch (err) {
-      logger.warn({ error: err.message, vehiculo: key }, '[GeminiVision] Estimación de precio no disponible');
+      logger.warn({ error: err.message, vehiculo: key }, '[MetaVision] Estimación de precio no disponible');
       return null;
     }
   }
 
   _parsePriceEstimate(rawText) {
-    const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-    const parsed = JSON.parse(cleaned);
+    const parsed = JSON.parse(quitarMarkdown(rawText));
     const estimado = Math.round(Number(parsed?.precio_estimado));
     if (!Number.isFinite(estimado) || estimado < 500 || estimado > 500000) return null;
     let min = Math.round(Number(parsed.precio_min));
@@ -316,20 +303,21 @@ REGLAS:
   }
 
   /**
-   * Llama a Gemini con el modelo configurado y, si está saturado (429/503), con el
-   * modelo de respaldo (GEMINI_FALLBACK_MODEL). Un 400/INVALID_ARGUMENT u otro error
-   * no transitorio se propaga sin reintentar. Portado de la rama sam.
+   * Llama a Meta con el modelo configurado y, si la API está saturada o falla de forma
+   * transitoria (429/5xx/red), con el modelo de respaldo (META_FALLBACK_MODEL).
+   * Un 400 u otro error no transitorio se propaga sin reintentar.
+   * @returns {Promise<string>} texto de la respuesta
    */
-  async _generarConRespaldo(request) {
-    const modelos = [...new Set([this.modelName, config.gemini.fallbackModel].filter(Boolean))];
+  async _generarConRespaldo(messages) {
+    const modelos = [...new Set([this.modelName, this.fallbackModel].filter(Boolean))];
     let ultimoError = null;
     for (const model of modelos) {
       try {
-        return await this.ai.models.generateContent({ ...request, model });
+        return await this.client.complete({ model, messages });
       } catch (err) {
         if (!isRetryableError(err)) throw err;
         ultimoError = err;
-        logger.warn({ model, error: err.message }, '[GeminiVision] Modelo saturado (429/503), se intenta con el de respaldo');
+        logger.warn({ model, error: err.message }, '[MetaVision] Modelo no disponible (429/5xx), se intenta con el de respaldo');
       }
     }
     throw ultimoError;
@@ -345,8 +333,7 @@ REGLAS:
   }
 
   _parseInspectionTips(rawText) {
-    const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-    const parsed = JSON.parse(cleaned);
+    const parsed = JSON.parse(quitarMarkdown(rawText));
     const severidades = new Set(['alta', 'media', 'baja']);
     const texto = (v) => (typeof v === 'string' ? v.trim() : '');
     const fallas = (Array.isArray(parsed.fallas_comunes) ? parsed.fallas_comunes : [])
@@ -368,7 +355,7 @@ REGLAS:
   }
 
   /**
-   * Parsea y valida el JSON devuelto por Gemini.
+   * Parsea y valida el JSON de identificación devuelto por el modelo.
    */
   _parseAndValidateResponse(rawText) {
     if (!rawText || typeof rawText !== 'string') {
@@ -378,17 +365,9 @@ REGLAS:
       throw err;
     }
 
-    // Limpieza de bloques de código markdown si los hubiera
-    let cleaned = rawText.trim();
-    if (cleaned.startsWith('```json')) {
-      cleaned = cleaned.replace(/^```json\s*/i, '').replace(/\s*```$/, '');
-    } else if (cleaned.startsWith('```')) {
-      cleaned = cleaned.replace(/^```\s*/, '').replace(/\s*```$/, '');
-    }
-
     let parsed;
     try {
-      parsed = JSON.parse(cleaned);
+      parsed = JSON.parse(quitarMarkdown(rawText));
     } catch {
       const err = new Error('La respuesta del modelo de visión no contiene un JSON válido.');
       err.code = 'vision_format_error';
@@ -397,18 +376,10 @@ REGLAS:
     }
 
     const { manufacturer, model, year, type, confidence } = parsed;
-
-    // Validar presencia y tipos mínimos
     const confNumber = Number(confidence ?? 0);
     const yearNumber = Number(year ?? 0);
 
-    if (
-      !manufacturer ||
-      !model ||
-      !yearNumber ||
-      Number.isNaN(yearNumber) ||
-      Number.isNaN(confNumber)
-    ) {
+    if (!manufacturer || !model || !yearNumber || Number.isNaN(yearNumber) || Number.isNaN(confNumber)) {
       const err = new Error('No se pudo identificar completamente la marca, modelo o año del vehículo.');
       err.code = 'vehiculo_no_identificado';
       err.statusCode = 422;
@@ -435,5 +406,5 @@ REGLAS:
   }
 }
 
-export const geminiService = new GeminiVisionService();
-export default geminiService;
+export const metaService = new MetaVisionService();
+export default metaService;

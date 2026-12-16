@@ -17,7 +17,7 @@ Metodología del Taller de Sistemas Inteligentes: **primero especificar, despué
 
 2. **Detectar riesgos y ambigüedades** (esto es lo que aporta este skill, no lo des por hecho en el borrador):
    - Casos de error / entradas inválidas no contempladas
-   - Dependencias externas (Gemini, datasets) y su comportamiento ante falla
+   - Dependencias externas (Meta, datasets) y su comportamiento ante falla
    - Límites no definidos (rangos, tamaños, formatos, tiempos de respuesta)
    - Alcance ambiguo (¿qué queda explícitamente fuera del MVP?)
    - Contradicciones con `docs/team_charter.md`, `docs/priorizacion_casos.md` o `docs/clickup_estructura.md`

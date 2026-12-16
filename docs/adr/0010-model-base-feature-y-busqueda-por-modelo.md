@@ -6,7 +6,7 @@
 
 ## Contexto
 
-La verificación de punta a punta del 2026-10-26 encontró que el modelo del auto que identifica Gemini **no influía en el precio**:
+La verificación de punta a punta del 2026-10-26 encontró que el modelo del auto que identifica Meta **no influía en el precio**:
 
 1. `model` no era feature del modelo de precio, y `precalc.db` no tenía columna de modelo.
 2. Para cada `(manufacturer, year, type, odometer)` había en promedio 15 filas (máximo 84), una por combinación de `fuel`/`transmission`/`drive`, y el backend tomaba una cualquiera con `LIMIT 1` sin `ORDER BY`. Ejemplo: toyota 2015 sedan 50k km tenía 9 filas entre 15.726 y 24.595 USD.

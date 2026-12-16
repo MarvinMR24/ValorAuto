@@ -10,7 +10,7 @@
         <mxCell id="ctx_valorauto" value="ValorAuto&#10;[Sistema de software]&#10;&#10;Tasador de autos por foto + kilometraje" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1168BD;strokeColor=#0B4884;fontColor=#FFFFFF;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="420" y="240" width="240" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="ctx_gemini" value="Google Gemini API&#10;[Sistema externo]&#10;&#10;Identifica el vehiculo en la foto" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="ctx_meta" value="Meta Model API (Muse Spark)&#10;[Sistema externo]&#10;&#10;Identifica el vehiculo en la foto" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="800" y="100" width="240" height="110" as="geometry" />
         </mxCell>
         <mxCell id="ctx_dagshub" value="DVC + DagsHub&#10;[Sistema externo]&#10;&#10;Versiona el dataset de entrenamiento" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
@@ -19,7 +19,7 @@
         <mxCell id="ctx_e1" value="Sube foto + kilometraje,&#10;recibe precio estimado" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="ctx_usuario" target="ctx_valorauto">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ctx_e2" value="Envia foto, recibe&#10;marca/modelo/anio" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="ctx_valorauto" target="ctx_gemini">
+        <mxCell id="ctx_e2" value="Envia foto, recibe&#10;marca/modelo/anio" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="ctx_valorauto" target="ctx_meta">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="ctx_e3" value="dvc pull / dvc push&#10;del dataset versionado" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="ctx_valorauto" target="ctx_dagshub">
@@ -42,7 +42,7 @@
         <mxCell id="api_backend" value="API Backend&#10;[Contenedor: Node.js + Express]&#10;&#10;Orquesta validacion, vision y consulta de precio (POST /tasacion)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1168BD;strokeColor=#0B4884;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="620" y="60" width="240" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="gemini" value="Servicio de Vision&#10;[Sistema externo: Google Gemini API]&#10;&#10;Identifica marca, modelo y anio a partir de la foto" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="meta" value="Servicio de Vision&#10;[Sistema externo: Meta Model API (Muse Spark)]&#10;&#10;Identifica marca, modelo y anio a partir de la foto" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#FFFFFF;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="620" y="260" width="240" height="110" as="geometry" />
         </mxCell>
         <mxCell id="sqlite_precalc" value="Base de Precalculo&#10;[Contenedor: SQLite - precalc.db]&#10;&#10;Tabla combinacion -&gt; precio, indexada para lectura ultrarrapida" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#1168BD;strokeColor=#0B4884;fontColor=#FFFFFF;fontSize=11;boundedLbl=1;" vertex="1" parent="1">
@@ -66,10 +66,10 @@
         <mxCell id="e2" value="2. POST /tasacion (imagen, km)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="app_movil" target="api_backend">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e3" value="3. Envia foto para identificacion" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="api_backend" target="gemini">
+        <mxCell id="e3" value="3. Envia foto para identificacion" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="api_backend" target="meta">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e4" value="4. JSON {marca, modelo, anio, confianza}" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="gemini" target="api_backend">
+        <mxCell id="e4" value="4. JSON {marca, modelo, anio, confianza}" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="meta" target="api_backend">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e5" value="5. Consulta (marca, modelo, anio, rango_km)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;endArrow=block;elbow=vertical;" edge="1" parent="1" source="api_backend" target="sqlite_precalc">

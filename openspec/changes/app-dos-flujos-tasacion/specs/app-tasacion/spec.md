@@ -21,22 +21,22 @@ El sistema SHALL exponer `GET /catalogo` con `{marcas, modelos, anio_min, anio_m
 ### Requirement: Identificación por foto para prellenar
 El sistema SHALL exponer `POST /identificar` (multipart, campo `imagen`, mismos límites de imagen que `/tasacion`) que devuelve `{marca, modelo, anio, tipo, confianza}` sin precio. La app MUST achicar la foto a 1280 px de ancho (JPEG 0.7) antes de subirla, prellenar el formulario con el resultado y dejarlo editable.
 
-#### Scenario: Gemini no identifica el auto
+#### Scenario: Meta no identifica el auto
 - **WHEN** `POST /identificar` responde `422` o `503`
 - **THEN** la app muestra el mensaje del error y el usuario puede completar el formulario a mano
 
 ### Requirement: Tasación por datos
-El sistema SHALL exponer `POST /tasacion/datos` (JSON `{marca, modelo, anio, kilometraje, tipo?}`) con el mismo contrato de respuesta 200/404 que `POST /tasacion` y sin llamar a Gemini. `kilometraje` MUST ser un entero `0..500000` (`400 kilometraje_invalido`); marca, modelo y año son obligatorios (`400 datos_invalidos` con `campo`).
+El sistema SHALL exponer `POST /tasacion/datos` (JSON `{marca, modelo, anio, kilometraje, tipo?}`) con el mismo contrato de respuesta 200/404 que `POST /tasacion` y sin llamar a Meta. `kilometraje` MUST ser un entero `0..500000` (`400 kilometraje_invalido`); marca, modelo y año son obligatorios (`400 datos_invalidos` con `campo`).
 
 #### Scenario: Tasación exitosa por datos
 - **WHEN** se envía `{marca: "toyota", modelo: "corolla", anio: 2015, kilometraje: 52000}`
 - **THEN** el sistema responde `200` con el precio de la fila `toyota/corolla/2015/50000` y `coincidencia: "modelo"`
 
 ### Requirement: Revisión del modelo
-El sistema SHALL exponer `GET /revision?marca&modelo&anio` que devuelve `{fallas_comunes: [{titulo, detalle, severidad}], revisar_primero: [{titulo, detalle}], fuente}`, con un máximo de 5 elementos por lista y `severidad` en `alta|media|baja`. Gemini (solo texto) MUST NOT mencionar precios. El resultado MUST cachearse por marca|modelo|año.
+El sistema SHALL exponer `GET /revision?marca&modelo&anio` que devuelve `{fallas_comunes: [{titulo, detalle, severidad}], revisar_primero: [{titulo, detalle}], fuente}`, con un máximo de 5 elementos por lista y `severidad` en `alta|media|baja`. Meta (solo texto) MUST NOT mencionar precios. El resultado MUST cachearse por marca|modelo|año.
 
-#### Scenario: Gemini no disponible
-- **WHEN** no hay `GEMINI_API_KEY`, Gemini falla o responde fuera de esquema
+#### Scenario: Meta no disponible
+- **WHEN** no hay `META_API_KEY`, Meta falla o responde fuera de esquema
 - **THEN** el sistema responde `200` con el checklist genérico y `fuente: "generico"`, y la app lo muestra con una nota
 
 ### Requirement: Pantalla de resultado

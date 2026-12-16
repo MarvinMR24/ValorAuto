@@ -25,7 +25,7 @@ Toda la implementación se construyó respetando estrictamente los Architecture 
 | :--- | :--- | :--- |
 | **[ADR-0001](../adr/0001-backend-nodejs-express.md)** | Backend en Node.js + Express | Se implementó con Express bajo estándares modernos (ES Modules). El backend actúa estrictamente como **orquestador**; nunca ejecuta el modelo de Machine Learning en vivo ni carga dependencias de Python en el camino crítico. |
 | **[ADR-0003](../adr/0003-precalculo-nocturno-vs-tiempo-real.md)** | Precálculo nocturno de precios | `POST /tasacion` solo consulta la tabla precalculada. Si la combinación no existe en la base, responde `404 combinacion_no_precalculada` sin realizar inferencia síncrona, garantizando latencias $< 50\text{ ms}$. |
-| **[ADR-0004](../adr/0004-gemini-vision-vs-modelo-propio.md)** | Gemini solo como componente de visión | Google Gemini se usa **exclusivamente para clasificar marca, modelo y año**. Se prohíbe explícitamente a Gemini predecir o estimar precios; el precio proviene 100% del modelo offline. |
+| **[ADR-0004](../adr/0004-gemini-vision-vs-modelo-propio.md)** | Meta solo como componente de visión | Meta (Muse Spark) se usa **exclusivamente para clasificar marca, modelo y año**. El precio proviene del modelo offline; Meta solo da una estimación de respaldo, marcada como tal, cuando el modelo no está en la base (ADR-0013). |
 | **[ADR-0007](../adr/0007-sqlite-lectura-rapida.md)** | SQLite para lectura rápida | Conexión de solo lectura a [`data/precalc.db`](../../data/precalc.db) sobre la tabla `precalculated_prices` con índice sobre `(manufacturer, year, type)`. |
 
 ---
@@ -50,7 +50,7 @@ Se diseñó e implementó un módulo independiente en [`src/api/services/pricing
 
 ```text
 src/api/
-├── .env                             # Variables de entorno con API Key de Gemini
+├── .env                             # Variables de entorno con API Key de Meta
 ├── .env.example                     # Plantilla de variables de entorno
 ├── package.json                     # Scripts y dependencias (start, dev, test, test:e2e, seed)
 ├── index.js                         # Servidor Express, CORS y puntos de montaje
@@ -60,7 +60,7 @@ src/api/
 │   ├── upload.middleware.js         # Multer en memoria (máx 5MB, jpg/png/webp)
 │   └── error.middleware.js          # Manejador global de errores y 404
 ├── services/
-│   ├── gemini.service.js            # Servicio de visión con el SDK @google/genai (Gemini 3.5 Flash)
+│   ├── meta.service.js            # Servicio de visión con la Meta Model API (Muse Spark)
 │   ├── sqlite.service.js            # Conexión SQLite singleton de solo lectura (bun:sqlite / better-sqlite3)
 │   └── pricingService.js           # Módulo desacoplado de pricing y punto de integración para ML
 ├── controllers/
@@ -86,10 +86,10 @@ src/api/
 | **`200 OK`** | *(Ninguno)* | Tasación exitosa con precio estimado y rango min/max. |
 | **`400 Bad Request`** | `imagen_invalida` | Falta archivo, supera 5 MB o formato distinto a JPG/PNG/WEBP. |
 | **`400 Bad Request`** | `kilometraje_invalido` | Kilometraje ausente, no entero o fuera de 0..500,000. |
-| **`422 Unprocessable Entity`** | `vehiculo_no_identificado` | Gemini no reconoce el auto o confianza $< 0.60$. |
+| **`422 Unprocessable Entity`** | `vehiculo_no_identificado` | Meta no reconoce el auto o confianza $< 0.60$. |
 | **`422 Unprocessable Entity`** | `vision_format_error` | La respuesta del modelo de visión no fue un JSON válido. |
 | **`404 Not Found`** | `combinacion_no_precalculada` | Vehículo reconocido, pero sin precio precalculado en SQLite. |
-| **`503 Service Unavailable`** | `vision_no_disponible` | Timeout (> 25s) o fallo del servicio externo de Gemini. |
+| **`503 Service Unavailable`** | `vision_no_disponible` | Timeout (> 25s) o fallo del servicio externo de Meta. |
 | **`500 Internal Error`** | `error_interno` | Error no controlado o fallo crítico interno. |
 
 ---
@@ -102,7 +102,7 @@ Ejecutadas sobre [`src/api/test/tasacion.test.js`](../../src/api/test/tasacion.t
 - **Tiempo de Ejecución:** ~395 ms.
 
 ### B. Pruebas End-to-End con Descarga de Imágenes (`bun run test:e2e`)
-El script [`src/api/tests/download-and-test.js`](../../src/api/tests/download-and-test.js) descargó 5 imágenes reales a `tests/fixtures/` y ejecutó el flujo completo contra Gemini Vision:
+El script [`src/api/tests/download-and-test.js`](../../src/api/tests/download-and-test.js) descargó 5 imágenes reales a `tests/fixtures/` y ejecutó el flujo completo contra el servicio de visión. Corrida de la rama `sam` (octubre de 2026), hecha con el proveedor de visión anterior a Meta ([ADR-0013](../adr/0013-meta-muse-spark-y-login-supabase.md)); para medir Meta ver el [golden set](golden-set-vision.md):
 
 ```text
 ================================================================
@@ -118,5 +118,5 @@ El script [`src/api/tests/download-and-test.js`](../../src/api/tests/download-an
 │ 4 │ car_5_ferrari.jpg   │ ferrari         │ laferrari        │ 2014 │ 98%       │ 404  │ Sin precio precalculado (404) │ 5.81s      │ ✅           │
 └───┴─────────────────────┴─────────────────┴──────────────────┴──────┴───────────┴──────┴───────────────────────────────┴────────────┴──────────────┘
 
-🎉 ÉXITO: Los metadatos (marca, modelo, año) de los 5 vehículos fueron extraídos correctamente por Gemini.
+🎉 ÉXITO: Los metadatos (marca, modelo, año) de los 5 vehículos fueron extraídos correctamente por el servicio de visión.
 ```

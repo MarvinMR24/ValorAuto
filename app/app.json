@@ -47,7 +47,8 @@
           "backgroundColor": "#F6F1E7"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-web-browser"
     ]
   }
 }

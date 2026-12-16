@@ -29,15 +29,23 @@ const resolvedDbPath = process.env.DB_PATH
 export const config = {
   env: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '3000', 10),
-  gemini: {
-    apiKey: process.env.GEMINI_API_KEY || '',
-    model: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
-    // Modelo alternativo cuando el principal responde 429/503 (rama sam)
-    fallbackModel:
-      process.env.GEMINI_FALLBACK_MODEL ||
-      ((process.env.GEMINI_MODEL || '') === 'gemini-3.1-flash-lite' ? 'gemini-3.5-flash-lite' : 'gemini-3.1-flash-lite'),
+  // Meta Model API (Muse Spark), ADR-0013. Compatible con Chat Completions.
+  meta: {
+    apiKey: process.env.META_API_KEY || '',
+    baseUrl: (process.env.META_BASE_URL || 'https://api.meta.ai/v1').replace(/\/$/, ''),
+    model: process.env.META_MODEL || 'muse-spark-1.3',
+    // Modelo alternativo cuando el principal responde 429/5xx
+    fallbackModel: process.env.META_FALLBACK_MODEL || 'muse-spark-1.2',
+    // "minimal" baja la latencia de ~13 s a ~3,5 s con el mismo resultado (medido con la foto del Corolla 2015)
+    reasoningEffort: process.env.META_REASONING_EFFORT || 'minimal',
     confidenceThreshold: parseFloat(process.env.VISION_CONFIDENCE_THRESHOLD || '0.6'),
     timeoutMs: parseInt(process.env.VISION_TIMEOUT_MS || '25000', 10),
+  },
+  // Login con Google vía Supabase Auth: el backend verifica el JWT de la sesión con
+  // las claves públicas del proyecto (JWKS, ES256). AUTH_REQUIRED=false lo desactiva (solo pruebas).
+  auth: {
+    supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
+    required: process.env.AUTH_REQUIRED !== 'false',
   },
   database: {
     path: resolvedDbPath,
@@ -52,12 +60,18 @@ export const config = {
   upload: {
     maxFileSizeBytes: 5 * 1024 * 1024, // 5 MB según especificaciones de seguridad
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
-    // Optimización en el servidor antes de enviar a Gemini (rama sam): EXIF, 800 px, JPEG q75
+    // Optimización en el servidor antes de enviar la foto a la IA (rama sam): EXIF, 800 px, JPEG q75
     optimization: {
       enabled: process.env.IMAGE_OPTIMIZATION_ENABLED !== 'false',
       maxDimension: parseInt(process.env.IMAGE_MAX_DIMENSION || '800', 10),
       jpegQuality: parseInt(process.env.IMAGE_JPEG_QUALITY || '75', 10),
     },
+  },
+  // Precio en bolivianos: dólar oficial del día (services/tipoCambio.service.js)
+  tipoCambio: {
+    habilitado: process.env.TIPO_CAMBIO_HABILITADO !== 'false',
+    ttlMs: parseInt(process.env.TIPO_CAMBIO_TTL_MS || String(60 * 60 * 1000), 10), // 1 hora
+    timeoutMs: parseInt(process.env.TIPO_CAMBIO_TIMEOUT_MS || '4000', 10),
   },
   odometer: {
     min: 0,

@@ -20,7 +20,7 @@ Para un usuario que quiere vender o comprar un auto usado en Bolivia, que necesi
 **Resultado de valor:** el usuario obtiene un precio de referencia confiable en segundos, sin buscar manualmente en catálogos/clasificados y sin esperar el cómputo de un modelo de ML en vivo.
 
 **Criterios de éxito verificables:**
-- Un usuario sube una foto real de un auto + su kilometraje y recibe un precio en menos de 3 segundos de principio a fin (incluyendo la llamada a Gemini).
+- Un usuario sube una foto real de un auto + su kilometraje y recibe un precio en menos de 3 segundos de principio a fin (incluyendo la llamada a Meta).
 - El precio devuelto corresponde a una combinación (marca, modelo, año, rango de km) que existe en la tabla precalculada — sin cálculo de ML en el momento de la consulta.
 - El job nocturno de precálculo corre automáticamente todos los días a las 3:00 AM sin intervención manual, y la tabla de precios se mantiene actualizada.
 - El flujo completo (foto → identificación → precio) funciona end-to-end en al menos 5 pruebas con autos y kilometrajes distintos, demostrable en un demo en vivo.
@@ -35,7 +35,7 @@ Para un usuario que quiere vender o comprar un auto usado en Bolivia, que necesi
 | 1 | Datos | 14 – 27 sep | 2 semanas |
 | 2 | Modelo de Precio | 28 sep – 11 oct | 2 semanas |
 | 3 | Motor Nocturno MLOps | 12 – 25 oct | 2 semanas |
-| 4 | Visión (Gemini) + Backend Express (Node.js) | 26 oct – 8 nov | 2 semanas |
+| 4 | Visión (Meta) + Backend Express (Node.js) | 26 oct – 8 nov | 2 semanas |
 | 5 | App Móvil | 9 – 15 nov | 1 semana |
 | 6 | Integración, Despliegue y Demo | 16 – 22 nov | 1 semana |
 
@@ -164,32 +164,32 @@ Notas de planificación: Sprint 0 se extendió a 2 semanas (más margen para set
 
 ---
 
-## Sprint 4 — Visión (Gemini) + Backend Express (Node.js) (26 oct–8 nov)
+## Sprint 4 — Visión (Meta) + Backend Express (Node.js) (26 oct–8 nov)
 
-### 16. Configurar API de Gemini y prompt de identificación de vehículo
-- **Historia de usuario:** Como desarrollador, quiero configurar la API de Gemini (API key + SDK `@google/genai` para Node.js) para poder invocarla desde el backend.
-- **Criterio de aceptación:** Llave de Google AI Studio configurada como variable de entorno (no hardcodeada); librería instalada; llamada de prueba exitosa a gemini-1.5-flash.
+### 16. Configurar API de Meta y prompt de identificación de vehículo
+- **Historia de usuario:** Como desarrollador, quiero configurar la API de Meta (API key + cliente HTTP compatible con Chat Completions en Node.js) para poder invocarla desde el backend.
+- **Criterio de aceptación:** Llave de la Meta Model API (`META_API_KEY`) configurada como variable de entorno (no hardcodeada); librería instalada; llamada de prueba exitosa a muse-spark-1.3.
 - **Prioridad:** Urgente · **Asignado:** Samuel · **Vence:** 29 oct
 - **Riesgo:** Exponer la API key en el repo (hardcodeada o en un commit) es un riesgo de seguridad e integridad.
 - **Bloqueo:** No bloqueado.
 
-### 17. Validar formato JSON estricto de respuesta de Gemini
-- **Historia de usuario:** Como desarrollador, quiero un prompt estricto para gemini-1.5-flash que identifique marca, modelo y rango de año a partir de una foto, y validar que la respuesta siempre venga en JSON estricto.
-- **Criterio de aceptación:** Prompt probado con al menos 5 fotos distintas; parser valida las claves marca/modelo/rango_de_año; maneja errores si Gemini responde texto libre o campos faltantes (retry o fallback).
+### 17. Validar formato JSON estricto de respuesta de Meta
+- **Historia de usuario:** Como desarrollador, quiero un prompt estricto para muse-spark-1.3 que identifique marca, modelo y rango de año a partir de una foto, y validar que la respuesta siempre venga en JSON estricto.
+- **Criterio de aceptación:** Prompt probado con al menos 5 fotos distintas; parser valida las claves marca/modelo/rango_de_año; maneja errores si Meta responde texto libre o campos faltantes (retry o fallback).
 - **Prioridad:** Alta · **Asignado:** Marwin · **Vence:** 1 nov
-- **Riesgo:** Respuestas inconsistentes de Gemini pueden romper el flujo del backend si no hay manejo de errores robusto.
+- **Riesgo:** Respuestas inconsistentes de Meta pueden romper el flujo del backend si no hay manejo de errores robusto.
 - **Bloqueo:** No bloqueado — depende de #16.
 
 ### 18. Construir endpoint Express (Node.js) (foto + kilometraje → precio)
-- **Historia de usuario:** Como usuario, quiero un endpoint que reciba una foto y el kilometraje, mande la foto a Gemini, y cruce el resultado con la tabla precalculada para obtener el precio.
-- **Criterio de aceptación:** Endpoint POST (ej. /tasacion) en Node.js/Express recibe multipart/form-data (imagen + km); llama a Gemini; busca por (marca, modelo, año, rango_km) en SQLite/Redis; responde JSON con precio o error claro si la combinación no existe.
+- **Historia de usuario:** Como usuario, quiero un endpoint que reciba una foto y el kilometraje, mande la foto a Meta, y cruce el resultado con la tabla precalculada para obtener el precio.
+- **Criterio de aceptación:** Endpoint POST (ej. /tasacion) en Node.js/Express recibe multipart/form-data (imagen + km); llama a Meta; busca por (marca, modelo, año, rango_km) en SQLite/Redis; responde JSON con precio o error claro si la combinación no existe.
 - **Prioridad:** Urgente · **Asignado:** Leonardo · **Vence:** 5 nov
 - **Riesgo:** Combinaciones no encontradas en la tabla (auto muy nuevo/raro) necesitan un fallback claro para no romper la experiencia del usuario.
 - **Bloqueo:** No bloqueado — depende de #14 y #17.
 
-### 19. Pruebas de integración Gemini + Express + base de precios
-- **Historia de usuario:** Como equipo, quiero pruebas de integración de Gemini + Express + base de precios para asegurar que todo el flujo funcione junto antes de conectar el frontend.
-- **Criterio de aceptación:** Suite de pruebas end-to-end con al menos 5 fotos reales; casos exitosos y casos de error (combinación no encontrada, JSON inválido de Gemini) cubiertos.
+### 19. Pruebas de integración Meta + Express + base de precios
+- **Historia de usuario:** Como equipo, quiero pruebas de integración de Meta + Express + base de precios para asegurar que todo el flujo funcione junto antes de conectar el frontend.
+- **Criterio de aceptación:** Suite de pruebas end-to-end con al menos 5 fotos reales; casos exitosos y casos de error (combinación no encontrada, JSON inválido de Meta) cubiertos.
 - **Prioridad:** Alta · **Asignado:** Samuel · **Vence:** 8 nov
 - **Riesgo:** Sin pruebas de integración, errores de conexión entre componentes solo se detectarían al conectar el frontend, retrasando el Sprint 5.
 - **Bloqueo:** No bloqueado — depende de #18.
@@ -209,12 +209,12 @@ Notas de planificación: Sprint 0 se extendió a 2 semanas (más margen para set
 - **Historia de usuario:** Como usuario, quiero ver el precio estimado en pantalla después de presionar "Tasar Auto", conectado al backend real, con estado de carga mientras se procesa.
 - **Criterio de aceptación:** Al hacer clic, la app React Native llama al endpoint Express real (no un mock); se muestra spinner/loading y luego el precio o un mensaje de error; demo end-to-end funcional en Expo Go o build de desarrollo.
 - **Prioridad:** Urgente · **Asignado:** Marwin · **Vence:** 12 nov
-- **Riesgo:** Latencia de red o de Gemini no manejada visualmente puede dar sensación de app "colgada".
+- **Riesgo:** Latencia de red o de Meta no manejada visualmente puede dar sensación de app "colgada".
 - **Bloqueo:** No bloqueado — depende de #20.
 
 ### 22. Recomendaciones de problemas comunes según marca/modelo/año
 - **Historia de usuario:** Como usuario, quiero ver recomendaciones de problemas comunes del auto identificado (marca/modelo/año) para saber qué revisar de forma prioritaria.
-- **Criterio de aceptación:** Al mostrar el precio, se listan 2-3 problemas comunes conocidos para esa marca/modelo/año (fuente: dataset curado o prompt adicional a Gemini).
+- **Criterio de aceptación:** Al mostrar el precio, se listan 2-3 problemas comunes conocidos para esa marca/modelo/año (fuente: dataset curado o prompt adicional a Meta).
 - **Prioridad:** Baja (mejora de valor agregado, no bloquea el camino crítico) · **Asignado:** Leonardo · **Vence:** 15 nov
 - **Riesgo:** No es parte del camino crítico; solo debe abordarse si el resto del backlog está resuelto.
 - **Bloqueo:** No bloqueado — depende de que Sprint 4 (backend) y las primeras tareas de Sprint 5 (frontend) estén completos.
@@ -234,7 +234,7 @@ Sprint 0: Team Charter → Priorización de caso → Setup repo
 Sprint 1: Craigslist Dataset → Datasets complementarios → Limpieza → Versionado
 Sprint 2: Feature engineering → Baseline → XGBoost → Selección modelo final
 Sprint 3: Combinaciones → Precálculo → Base SQLite/Redis → Cron nocturno
-Sprint 4: Config Gemini → Prompt/JSON estricto ─┐
+Sprint 4: Config Meta → Prompt/JSON estricto ─┐
           Base SQLite/Redis (Sprint 3) ─────────┴→ Endpoint Express → Pruebas integración
 Sprint 5: (Pruebas integración) → UI móvil (React Native/Expo) → App móvil + conexión Express → Recomendaciones (nice-to-have)
 Sprint 6: (todo lo anterior) → Integración, despliegue, demo
@@ -245,7 +245,7 @@ Sprint 6: (todo lo anterior) → Integración, despliegue, demo
 - **Datos:** Craigslist Vehicles Dataset (Kaggle), Cars.com, US Used Cars
 - **Modelo:** Scikit-Learn (baseline regresión lineal), XGBoost
 - **MLOps:** MLflow (tracking de experimentos, registro/versionado de modelos)
-- **Visión:** Google Gemini (gemini-1.5-flash) vía el SDK de Node.js `@google/genai`
+- **Visión:** Meta Muse Spark (`muse-spark-1.3`, respaldo `muse-spark-1.2`) vía la Meta Model API (HTTP, compatible con Chat Completions)
 - **Backend:** Node.js + Express
 - **Almacenamiento de lectura rápida:** SQLite o Redis
 - **Automatización:** cron / Apache Airflow (job nocturno 3:00 AM)

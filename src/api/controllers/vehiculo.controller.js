@@ -1,4 +1,4 @@
-import { geminiService } from '../services/gemini.service.js';
+import { metaService } from '../services/meta.service.js';
 import { sqliteService } from '../services/sqlite.service.js';
 import { logger } from '../utils/logger.js';
 
@@ -30,7 +30,7 @@ export async function obtenerCatalogo(req, res) {
  */
 export async function identificarVehiculo(req, res) {
   try {
-    const vision = await geminiService.identifyVehicle(req.vehicleImage.buffer, req.vehicleImage.mimetype);
+    const vision = await metaService.identifyVehicle(req.vehicleImage.buffer, req.vehicleImage.mimetype);
     res.setHeader('X-Vision-Cache', vision.fromCache ? 'HIT' : 'MISS');
     return res.status(200).json({
       marca: vision.manufacturer,
@@ -63,10 +63,10 @@ export async function identificarVehiculo(req, res) {
 
 /**
  * GET /revision: fallas comunes y puntos a revisar primero (ADR-0011).
- * Siempre responde 200: si Gemini falla, el servicio devuelve el checklist genérico.
+ * Siempre responde 200: si Meta falla, el servicio devuelve el checklist genérico.
  */
 export async function obtenerRevision(req, res) {
   const { marca, modelo, anio } = req.vehiculo;
-  const revision = await geminiService.generateInspectionTips({ marca, modelo, anio });
+  const revision = await metaService.generateInspectionTips({ marca, modelo, anio });
   return res.status(200).json({ marca, modelo, anio, ...revision });
 }

@@ -5,7 +5,7 @@ y año a partir del título del archivo.
 
     python3 tests/golden_set/construir_golden_set.py
 
-Escribe tests/golden_set/fotos/*.jpg (800 px, el tamaño al que el API reduce la foto antes de Gemini) y tests/golden_set/golden_set.csv
+Escribe tests/golden_set/fotos/*.jpg (800 px, el tamaño al que el API reduce la foto antes de enviarla a Meta) y tests/golden_set/golden_set.csv
 (etiqueta + fuente + autor + licencia). Solo usa la biblioteca estándar.
 Las etiquetas salen del título que puso el autor en Commons: conviene revisarlas a ojo
 (columna `revisada`).

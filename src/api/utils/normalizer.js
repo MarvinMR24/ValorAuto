@@ -3,7 +3,7 @@ import Fuse from 'fuse.js';
 /**
  * Normalizador y Comparador Flexible (Fuzzy Matching) para ValorAuto
  *
- * Estandariza textos devueltos por Gemini Vision y los registros de SQLite:
+ * Estandariza textos devueltos por la visión (Meta) y los registros de SQLite:
  * 1. Limpieza de acentos, caracteres especiales y mayúsculas.
  * 2. Mapeo de alias comunes (ej. chevy -> chevrolet, vw -> volkswagen).
  * 3. Búsqueda difusa (Fuzzy Matching) mediante Fuse.js para tolerar errores ortográficos leves.
@@ -144,7 +144,7 @@ export function fuzzyMatch(term, candidates, threshold = 0.35) {
  * 2. Aplica diccionario de alias (ej. 'chevy' -> 'chevrolet').
  * 3. Si se proporciona lista de marcas conocidas de la BD, aplica Fuzzy Matching si no hay coincidencia exacta.
  *
- * @param {string} manufacturer - Marca reportada por Gemini u origen externo
+ * @param {string} manufacturer - Marca reportada por la IA u origen externo
  * @param {string[]} [knownManufacturers=[]] - Marcas existentes en SQLite
  * @returns {string} Marca estandarizada en minúsculas
  */
@@ -177,7 +177,7 @@ export const MODEL_ALIASES = {
 };
 
 /**
- * Reduce el modelo devuelto por Gemini a su modelo base, con la MISMA regla que
+ * Reduce el modelo devuelto por la IA a su modelo base, con la MISMA regla que
  * usó el pipeline para la columna `model_base` de precalc.db
  * (src/model/features.py -> normalizar_modelo). Si se cambia allá, cambiar acá.
  *

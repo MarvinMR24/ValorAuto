@@ -15,6 +15,25 @@ export function dolares(valor: number): string {
   return `US$ ${miles(valor)}`;
 }
 
+/** 172695 -> "Bs 172.695" */
+export function bolivianos(valor: number): string {
+  return `Bs ${miles(valor)}`;
+}
+
+/** 11.91 -> "11,91" (tipo de cambio con dos decimales, coma decimal) */
+export function decimal(valor: number): string {
+  return valor.toFixed(2).replace('.', ',');
+}
+
+/** "2026-12-14T00:00:00.000Z" -> "14/12/2026" (fecha del tipo de cambio, en UTC) */
+export function fechaCorta(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${dos(d.getUTCDate())}/${dos(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+
 /** "85.000 km" a partir de lo escrito por el usuario ("85.000", "85000 km") -> 85000; null si no es válido. */
 export function parsearEntero(texto: string): number | null {
   const limpio = texto.replace(/[^\d]/g, '');

@@ -8,7 +8,7 @@
 
 | Integrante | Responsabilidad inicial | Disponibilidad | Restricción |
 |---|---|---|---|
-| Marvin Mollo | Modelo / IA — entrenamiento del modelo de precio, integración Gemini | Sáb-Dom + feriados nacionales | Prácticas preprofesionales, clases toda la semana |
+| Marvin Mollo | Modelo / IA — entrenamiento del modelo de precio, integración Meta | Sáb-Dom + feriados nacionales | Prácticas preprofesionales, clases toda la semana |
 | Leonardo Delgado | Ingeniería — backend Node.js/Express, job nocturno, contenedores, despliegue | Sáb-Dom + feriados nacionales | Prácticas preprofesionales, clases toda la semana |
 | Samuel Villca | Datos / Producto — limpieza de dataset, backlog, interfaz | Sáb-Dom + feriados nacionales | Prácticas preprofesionales, clases toda la semana |
 
@@ -27,7 +27,7 @@
 - Ningún cambio a `main` sin PR.
 - Cada PR debe incluir: objetivo, archivos modificados, prueba ejecutada y evidencia.
 - Al menos 1 integrante revisa antes de fusionar.
-- No se aprueban PR con secretos, credenciales, llaves de API (Gemini) o tests fallidos.
+- No se aprueban PR con secretos, credenciales, llaves de API (Meta) o tests fallidos.
 - Las decisiones de IA asistida se declaran en el PR.
 
 ## Manejo de bloqueos
@@ -56,7 +56,7 @@ Siguiente acción: combinar Craigslist con Cars.com para ampliar cobertura y reg
 - Todo código generado debe revisarse, probarse y entenderse.
 - El PR declara qué se generó con IA y qué verificaciones se ejecutaron.
 - La responsabilidad final es del equipo, no de la herramienta.
-- **Regla de aporte real de modelo:** el requisito de MLOps exige que el equipo entrene su propio modelo de precio (Scikit-Learn/XGBoost) sobre datos reales — Gemini se usa únicamente como componente de visión (identificación del vehículo), no como el modelo que predice el precio.
+- **Regla de aporte real de modelo:** el requisito de MLOps exige que el equipo entrene su propio modelo de precio (Scikit-Learn/XGBoost) sobre datos reales — Meta se usa únicamente como componente de visión (identificación del vehículo), no como el modelo que predice el precio.
 
 ## Definition of Done inicial
 

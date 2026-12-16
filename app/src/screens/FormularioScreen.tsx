@@ -1,26 +1,19 @@
 /**
  * Formulario único para los dos flujos:
  * - "datos": el usuario completa marca, modelo, año y kilometraje.
- * - "foto": primero se sube una foto, Gemini identifica marca/modelo/año
+ * - "foto": primero se sube una foto, Meta identifica marca/modelo/año
  *   (POST /identificar), se prellenan los campos y el usuario los revisa y
  *   completa el kilometraje. Si la identificación falla, se sigue a mano.
  * Ambos terminan en POST /tasacion/datos.
  */
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Selector from '../components/Selector';
-import { Aviso, Boton, Campo, Tarjeta } from '../components/ui';
+import { Aparecer, useOscilacion } from '../components/animaciones';
+import Icono from '../components/Icono';
+import { GeneradoPorMeta } from '../components/PoweredByMeta';
+import { Aviso, Boton, BotonVolver, Campo, InsigniaIcono, Tarjeta } from '../components/ui';
 import {
   Catalogo,
   getCatalogo,
@@ -42,6 +35,27 @@ type Props = {
 };
 
 type Errores = Partial<Record<'marca' | 'modelo' | 'anio' | 'kilometraje', string>>;
+
+const ALTO_FOTO = 210;
+
+/** Velo con una línea que recorre la foto mientras Meta identifica el auto. */
+function Escaneando() {
+  const avance = useOscilacion(1100);
+  return (
+    <View style={styles.velo}>
+      <Animated.View
+        style={[
+          styles.lineaEscaneo,
+          { transform: [{ translateY: avance.interpolate({ inputRange: [0, 1], outputRange: [8, ALTO_FOTO - 12] }) }] },
+        ]}
+      />
+      <View style={styles.veloEtiqueta}>
+        <Icono nombre="scan" tamano={18} color={colors.blanco} />
+        <Text style={styles.veloTexto}>Identificando el auto…</Text>
+      </View>
+    </View>
+  );
+}
 
 function mensajeDe(err: unknown): string {
   if (err instanceof TasacionError || err instanceof Error) return err.message;
@@ -165,56 +179,62 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.contenedor} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={onVolver} hitSlop={12} style={styles.volver} accessibilityRole="button">
-          <Text style={styles.volverTexto}>‹ Volver</Text>
-        </Pressable>
+        <BotonVolver onPress={onVolver} />
 
-        <Text style={styles.titulo}>{modo === 'foto' ? 'Tasar con una foto' : 'Ingresar datos'}</Text>
-        <Text style={styles.subtitulo}>
-          {modo === 'foto'
-            ? 'Sube una foto del auto, revisa lo que detectamos y completa el kilometraje.'
-            : 'Completa los datos del auto para ver su precio estimado.'}
-        </Text>
+        <Aparecer>
+          <Text style={styles.titulo}>{modo === 'foto' ? 'Tasar con una foto' : 'Ingresar datos'}</Text>
+          <Text style={styles.subtitulo}>
+            {modo === 'foto'
+              ? 'Sube una foto del auto, revisa lo que detectamos y completa el kilometraje.'
+              : 'Completa los datos del auto para ver su precio estimado.'}
+          </Text>
+        </Aparecer>
 
         {modo === 'foto' && (
-          <Tarjeta estilo={styles.tarjetaFoto}>
-            {fotoUri ? (
-              <View>
-                <Image source={{ uri: fotoUri }} style={styles.foto} />
-                {identificando && (
-                  <View style={styles.velo}>
-                    <ActivityIndicator color={colors.blanco} size="large" />
-                    <Text style={styles.veloTexto}>Identificando el auto…</Text>
-                  </View>
-                )}
+          <Aparecer retraso={80}>
+            <Tarjeta estilo={styles.tarjetaFoto}>
+              {fotoUri ? (
+                <View>
+                  <Image source={{ uri: fotoUri }} style={styles.foto} />
+                  {identificando && <Escaneando />}
+                </View>
+              ) : (
+                <View style={styles.fotoVacia}>
+                  <InsigniaIcono nombre="car-sport-outline" tamano={56} />
+                  <Text style={styles.fotoVaciaTexto}>Una foto de frente o de costado funciona mejor.</Text>
+                </View>
+              )}
+              <View style={styles.filaBotones}>
+                <Boton
+                  titulo="Tomar foto"
+                  icono="camera-outline"
+                  variante="secundario"
+                  onPress={() => elegirFoto('camara')}
+                  deshabilitado={identificando}
+                  estilo={styles.flex}
+                />
+                <Boton
+                  titulo="Galería"
+                  icono="images-outline"
+                  variante="secundario"
+                  onPress={() => elegirFoto('galeria')}
+                  deshabilitado={identificando}
+                  estilo={styles.flex}
+                />
               </View>
-            ) : (
-              <View style={styles.fotoVacia}>
-                <Text style={styles.fotoVaciaTexto}>Una foto de frente o de costado funciona mejor.</Text>
-              </View>
-            )}
-            <View style={styles.filaBotones}>
-              <Boton
-                titulo="Tomar foto"
-                variante="secundario"
-                onPress={() => elegirFoto('camara')}
-                deshabilitado={identificando}
-                estilo={styles.flex}
-              />
-              <Boton
-                titulo="Galería"
-                variante="secundario"
-                onPress={() => elegirFoto('galeria')}
-                deshabilitado={identificando}
-                estilo={styles.flex}
-              />
-            </View>
-          </Tarjeta>
+            </Tarjeta>
+          </Aparecer>
         )}
 
-        {avisoFoto && <Aviso tipo={avisoFoto.tipo}>{avisoFoto.texto}</Aviso>}
+        {avisoFoto && (
+          <Aparecer desplazamiento={6}>
+            <Aviso tipo={avisoFoto.tipo}>{avisoFoto.texto}</Aviso>
+            {avisoFoto.tipo === 'info' && <GeneradoPorMeta texto="Identificado por" estilo={styles.metaFoto} />}
+          </Aparecer>
+        )}
         {avisoCatalogo && <Aviso tipo="error">{avisoCatalogo}</Aviso>}
 
+        <Aparecer retraso={modo === 'foto' ? 160 : 80}>
         <Tarjeta>
           <Selector
             etiqueta="Marca"
@@ -223,6 +243,7 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
             onCambio={cambiarMarca}
             placeholder="Elige la marca"
             error={errores.marca}
+            icono="ribbon-outline"
           />
           <Selector
             etiqueta="Modelo"
@@ -235,6 +256,7 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
             placeholder={marca ? 'Elige o escribe el modelo' : 'Primero elige la marca'}
             deshabilitado={!marca}
             error={errores.modelo}
+            icono="car-outline"
           />
           <Campo
             etiqueta={rangoAnios ? `Año (con precio: ${rangoAnios})` : 'Año'}
@@ -247,6 +269,7 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
             placeholder="Ej. 2015"
             maxLength={4}
             error={errores.anio}
+            icono="calendar-outline"
           />
           <Campo
             etiqueta="Kilometraje"
@@ -259,8 +282,10 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
             keyboardType="number-pad"
             placeholder="Ej. 85.000"
             error={errores.kilometraje}
+            icono="speedometer-outline"
           />
         </Tarjeta>
+        </Aparecer>
 
         {errorGeneral && (
           <View style={styles.errorGeneral}>
@@ -270,6 +295,7 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
 
         <Boton
           titulo="Ver precio"
+          icono="pricetag-outline"
           onPress={verPrecio}
           cargando={enviando}
           deshabilitado={identificando}
@@ -282,6 +308,7 @@ export default function FormularioScreen({ modo, onResultado, onVolver }: Props)
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  metaFoto: { marginTop: 6 },
   contenedor: {
     flexGrow: 1,
     backgroundColor: colors.fondo,
@@ -289,14 +316,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: espacio.l,
     paddingBottom: espacio.xl,
   },
-  volver: { alignSelf: 'flex-start', marginBottom: espacio.m },
-  volverTexto: { fontSize: 16, color: colors.azulAccion, fontWeight: '600' },
-  titulo: { fontSize: 26, fontWeight: '800', color: colors.azul },
+  titulo: { fontSize: 26, fontWeight: '800', color: colors.azul, letterSpacing: -0.3 },
   subtitulo: { fontSize: 15, color: colors.textoSuave, marginTop: espacio.xs, marginBottom: espacio.l, lineHeight: 21 },
   tarjetaFoto: { marginBottom: espacio.m },
-  foto: { width: '100%', height: 200, borderRadius: radio.m, backgroundColor: colors.borde },
+  foto: { width: '100%', height: ALTO_FOTO, borderRadius: radio.m, backgroundColor: colors.borde },
   fotoVacia: {
-    height: 140,
+    height: 160,
+    gap: espacio.s,
     borderRadius: radio.m,
     borderWidth: 1.5,
     borderStyle: 'dashed',
@@ -308,11 +334,33 @@ const styles = StyleSheet.create({
   fotoVaciaTexto: { color: colors.textoSuave, textAlign: 'center' },
   velo: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(30, 58, 95, 0.55)',
+    backgroundColor: 'rgba(30, 58, 95, 0.45)',
     borderRadius: radio.m,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: espacio.s,
+    overflow: 'hidden',
+  },
+  lineaEscaneo: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.azulClaro,
+    shadowColor: colors.azulClaro,
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  veloEtiqueta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(27, 36, 51, 0.6)',
   },
   veloTexto: { color: colors.blanco, fontWeight: '600' },
   filaBotones: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.m },

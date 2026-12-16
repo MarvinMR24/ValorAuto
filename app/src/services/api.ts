@@ -6,9 +6,14 @@
  * EXPO_PUBLIC_API_URL apunta al backend (ver .env.example). En un teléfono real
  * tiene que ser la IP de la computadora en la red local, no localhost.
  * Nunca hardcodear URLs de producción ni llaves de API aquí (docs/team_charter.md).
+ *
+ * Todas las rutas exigen sesión: cada request lleva el token de Supabase
+ * (Authorization: Bearer …). Si el backend responde 401, se cierra la sesión y la
+ * app vuelve a la pantalla de login.
  */
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { cerrarSesion, tokenDeSesion } from './supabase';
 
 export type Catalogo = {
   marcas: string[];
@@ -25,7 +30,16 @@ export type Identificacion = {
   confianza: number;
 };
 
-export type Coincidencia = 'modelo' | 'marca_anio_tipo' | 'marca_anio' | 'ninguna';
+/** 'meta': el modelo no está en precalc.db y el precio es una estimación de Meta (respaldo). */
+export type Coincidencia = 'modelo' | 'marca_anio_tipo' | 'marca_anio' | 'ninguna' | 'meta';
+
+/** Precio y rango convertidos a Bs con el dólar oficial del día (lo calcula el backend). */
+export type Bolivianos = {
+  precio_estimado: number;
+  precio_min: number;
+  precio_max: number;
+  tipo_cambio: { bs_por_usd: number; fuente: string; fecha: string | null };
+};
 
 export type TasacionResult = {
   marca: string;
@@ -36,6 +50,9 @@ export type TasacionResult = {
   precio_max: number;
   rango_km_consultado?: number;
   coincidencia?: Coincidencia;
+  fuente_precio?: string;
+  /** null si el backend no pudo obtener el tipo de cambio: se muestra solo en US$. */
+  bolivianos?: Bolivianos | null;
 };
 
 export type DatosVehiculo = {
@@ -49,7 +66,7 @@ export type DatosVehiculo = {
 export type Revision = {
   fallas_comunes: { titulo: string; detalle: string; severidad: 'alta' | 'media' | 'baja' }[];
   revisar_primero: { titulo: string; detalle: string }[];
-  fuente: 'gemini' | 'generico';
+  fuente: 'meta' | 'generico';
 };
 
 export type TasacionErrorCode =
@@ -62,6 +79,8 @@ export type TasacionErrorCode =
   | 'combinacion_no_precalculada'
   | 'limite_excedido'
   | 'catalogo_no_disponible'
+  | 'no_autenticado'
+  | 'sesion_invalida'
   | 'sin_conexion'
   | 'error_desconocido';
 
@@ -77,7 +96,7 @@ export class TasacionError extends Error {
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 
-// Gemini con imagen puede tardar hasta el timeout del backend (VISION_TIMEOUT_MS, 25 s por
+// Meta con imagen puede tardar hasta el timeout del backend (VISION_TIMEOUT_MS, 25 s por
 // defecto y configurable hasta ~45 s); la app espera más para que el error lo decida el backend.
 const TIMEOUT_VISION_MS = 50_000;
 const TIMEOUT_MS = 15_000;
@@ -85,12 +104,17 @@ const TIMEOUT_MS = 15_000;
 async function pedir<T>(ruta: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const token = await tokenDeSesion();
   let response: Response;
   try {
     response = await fetch(`${API_URL}${ruta}`, {
       ...init,
       signal: controller.signal,
-      headers: { Accept: 'application/json', ...(init.headers ?? {}) },
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init.headers ?? {}),
+      },
     });
   } catch (err) {
     // El detalle real (red, timeout, FormData inválido…) queda en la consola de Metro.
@@ -104,6 +128,12 @@ async function pedir<T>(ruta: string, init: RequestInit = {}, timeoutMs = TIMEOU
   }
 
   const body = await response.json().catch(() => null);
+  if (response.status === 401) {
+    // Sesión ausente o vencida: al cerrarla, App vuelve a la pantalla de login.
+    await cerrarSesion().catch(() => undefined);
+    const code: TasacionErrorCode = body?.error === 'no_autenticado' ? 'no_autenticado' : 'sesion_invalida';
+    throw new TasacionError(code, mensajePorCodigo(code));
+  }
   if (!response.ok) {
     const code: TasacionErrorCode = body?.error ?? 'error_desconocido';
     throw new TasacionError(code, mensajePorCodigo(code), body?.campo);
@@ -118,7 +148,7 @@ export function getCatalogo(): Promise<Catalogo> {
 
 /**
  * Achica la foto a 1280 px de ancho en JPEG 0.7 antes de subirla: queda muy por
- * debajo del límite de 5 MB del backend y Gemini responde más rápido.
+ * debajo del límite de 5 MB del backend y Meta responde más rápido.
  */
 export async function prepararFoto(uri: string): Promise<string> {
   const imagen = await ImageManipulator.manipulate(uri).resize({ width: 1280 }).renderAsync();
@@ -191,6 +221,10 @@ export function mensajePorCodigo(code: TasacionErrorCode): string {
       return 'Hiciste muchas consultas seguidas. Espera un minuto y vuelve a intentarlo.';
     case 'catalogo_no_disponible':
       return 'El catálogo de vehículos no está disponible todavía.';
+    case 'no_autenticado':
+      return 'Inicia sesión para usar ValorAuto.';
+    case 'sesion_invalida':
+      return 'Tu sesión expiró. Vuelve a iniciar sesión.';
     case 'sin_conexion':
       return 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
     default:

@@ -69,10 +69,15 @@ app.get('/health', async (req, res) => {
     uptimeSeconds: Math.round(process.uptime() * 10) / 10,
     runtime: typeof Bun !== 'undefined' ? `Bun v${Bun.version}` : `Node ${process.version}`,
     database: dbHealth,
-    geminiApi: {
-      configured: Boolean(config.gemini.apiKey),
-      maskedKey: maskApiKey(config.gemini.apiKey),
-      model: config.gemini.model,
+    metaApi: {
+      configured: Boolean(config.meta.apiKey),
+      maskedKey: maskApiKey(config.meta.apiKey),
+      model: config.meta.model,
+      fallbackModel: config.meta.fallbackModel,
+    },
+    auth: {
+      required: config.auth.required,
+      supabaseConfigured: Boolean(config.auth.supabaseUrl),
     },
     cache: cacheStats,
     memory: {

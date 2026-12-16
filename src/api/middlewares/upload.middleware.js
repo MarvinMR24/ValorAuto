@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { config } from '../config/config.js';
 import { logger } from '../utils/logger.js';
 
-// Usamos almacenamiento en memoria (Buffer) para procesar directamente la imagen hacia Gemini
+// Usamos almacenamiento en memoria (Buffer) para procesar directamente la imagen hacia la IA (Meta)
 // sin dejar archivos residuales en disco (ideal para microservicios / contenedores sin estado).
 const storage = multer.memoryStorage();
 
@@ -88,7 +88,7 @@ export const uploadTasacionMiddleware = (req, res, next) => {
 };
 
 /**
- * Optimiza la imagen en memoria antes de enviarla a Gemini (portado de la rama sam):
+ * Optimiza la imagen en memoria antes de enviarla a Meta (portado de la rama sam):
  * respeta la orientación EXIF, la reduce a IMAGE_MAX_DIMENSION px (800) por lado
  * sin agrandarla y la recomprime a JPEG (calidad IMAGE_JPEG_QUALITY, mozjpeg).
  * Unos pocos MB pasan a ~40-150 KB: menos latencia y la caché SHA-256 reconoce
@@ -112,7 +112,7 @@ export async function optimizeImageBuffer(rawBuffer, mimetype) {
       .toBuffer();
     logger.debug(
       { originalBytes: rawBuffer.length, optimizedBytes: buffer.length },
-      '[UploadMiddleware] Imagen optimizada para Gemini Vision'
+      '[UploadMiddleware] Imagen optimizada para la visión de Meta'
     );
     return { buffer, mimetype: 'image/jpeg' };
   } catch {
