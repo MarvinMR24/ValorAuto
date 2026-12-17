@@ -47,26 +47,36 @@ sequenceDiagram
     App->>U: Fallas comunes y qué revisar primero · botón Volver
 ```
 
-## Flujo 2 — Pipeline de ML (a demanda; el cron nocturno no está desplegado)
+## Flujo 2 — Pipeline de ML (Azure, cada día a las 03:00 hora de Bolivia)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Dev as Equipo
-    participant T as Contenedor training
+    participant J as Container Apps Job job-reentreno
     participant D as DagsHub (DVC + MLflow)
-    participant DB as precalc.db
+    participant B as Blob Storage (precalc/)
+    participant F as Function func-valorauto-precios
+    participant API as API Express
 
-    Dev->>T: docker compose run --rm training python3 -m scripts.sync_dagshub_model
-    T->>D: dvc pull (vehicles_clean.csv, 352.005 filas)
-    T->>T: split 80/20 (seed 42), model_base, XGBoost v3
-    T->>D: log de métricas (RMSE/MAE/R²) + modelo
-    T->>D: create_model_version → v4 → Production (archiva la anterior)
-    T->>DB: mismo pipeline → 80.520 combinaciones, piso US$ 500, swap atómico
-    Note over DB: El API la lee en modo solo lectura (reiniciar el contenedor tras regenerar)
+    J->>D: lee el puntero vehicles_clean.csv.dvc (md5)
+    J->>B: lee estado.json (último hash entrenado)
+    alt mismo hash
+        J->>J: FIN resultado=sin_cambios (~35 s)
+    else hash nuevo
+        J->>B: baja el paquete del pipeline
+        J->>D: dvc pull · entrena XGBoost · registra vN → Production
+        J->>J: genera precalc.db y valida que tenga filas
+        J->>B: sube precalc.db + precalc.json, y al final estado.json
+    end
+    Note over J: Si algo falla: log "[reentreno] FALLO" y correo de alerta; estado.json no cambia
+    API->>F: GET /api/precio (si PRECIOS_API_URL está definida)
+    F->>B: revisa el etag (como mucho 1 vez/min) y baja la base nueva
+    F-->>API: precio estimado / 404 sin precalcular
 ```
+
+A demanda, en local, sigue funcionando `docker compose run --rm training python3 -m scripts.sync_dagshub_model`. Ese comando regenera `data/precalc.db`, que el API usa cuando no hay `PRECIOS_API_URL`.
 
 ## Detalles
 
 - **Tasación (síncrona):** el precio no lo calcula un modelo en vivo: sale de `precalc.db` (ADR-0003, ADR-0004). Meta identifica el auto y genera el texto de la revisión; solo si el modelo no está en la base da una estimación de respaldo, marcada como `coincidencia: "meta"` (ADR-0013). Si falla, el usuario sigue con "Ingresar datos" y la revisión cae al checklist genérico.
-- **Pipeline (asíncrono):** `scripts/nightly_retrain.py` está listo para correr cada noche (solo reentrena si cambió el hash del dataset), pero hoy no hay un servidor 24/7 que lo agende. Mientras tanto se ejecuta a demanda con el comando de arriba.
+- **Pipeline (asíncrono):** corre en Azure cada día a las 07:00 UTC y solo reentrena si cambió el hash del dataset en DagsHub. La API de precios en Azure toma la base nueva sin reiniciar. Ver ADR-0014.

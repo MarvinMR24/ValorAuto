@@ -4,13 +4,14 @@ import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config/config.js';
 import { httpLogger, logger } from './utils/logger.js';
-import { sqliteService } from './services/sqlite.service.js';
+import { servicioPrecios } from './services/servicioPrecios.js';
 import { cacheService } from './services/cacheService.js';
 import { swaggerSpec } from './docs/swagger.js';
 import tasacionRoutes from './routes/tasacion.routes.js';
 import { notFoundHandler, globalErrorHandler } from './middlewares/error.middleware.js';
 
 const app = express();
+app.set('trust proxy', config.trustProxy);
 
 // 1. Seguridad: Cabeceras HTTP con Helmet
 app.use(
@@ -56,7 +57,7 @@ function maskApiKey(key) {
 
 // 6. Endpoint de Diagnóstico, Métricas y Salud: GET /health
 app.get('/health', async (req, res) => {
-  const dbHealth = await sqliteService.checkHealth();
+  const dbHealth = await servicioPrecios.checkHealth();
   const cacheStats = cacheService.getStats();
   const mem = process.memoryUsage();
 

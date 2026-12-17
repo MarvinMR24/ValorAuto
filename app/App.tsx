@@ -18,7 +18,7 @@ import LoginScreen from './src/screens/LoginScreen';
 import InicioScreen from './src/screens/InicioScreen';
 import FormularioScreen from './src/screens/FormularioScreen';
 import ResultadoScreen from './src/screens/ResultadoScreen';
-import type { TasacionResult } from './src/services/api';
+import { despertarServidor, type TasacionResult } from './src/services/api';
 import { cerrarSesion, usuarioDe, useSesion, type Usuario } from './src/services/supabase';
 import { colors, espacio, margenInferior } from './src/theme';
 
@@ -33,6 +33,11 @@ type Ruta =
 export default function App() {
   const { sesion, cargando } = useSesion();
   const [pila, setPila] = useState<Ruta[]>([{ nombre: 'inicio' }]);
+
+  // El backend en Azure escala a cero: se lo despierta mientras el usuario inicia sesión.
+  useEffect(() => {
+    despertarServidor();
+  }, []);
 
   // Al cerrar sesión (o si vence), la próxima vez se entra desde el inicio.
   useEffect(() => {

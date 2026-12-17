@@ -1,5 +1,5 @@
 import { metaService } from '../services/meta.service.js';
-import { sqliteService } from '../services/sqlite.service.js';
+import { servicioPrecios } from '../services/servicioPrecios.js';
 import { logger } from '../utils/logger.js';
 
 /**
@@ -8,7 +8,7 @@ import { logger } from '../utils/logger.js';
  */
 export async function obtenerCatalogo(req, res) {
   try {
-    const catalogo = await sqliteService.getCatalog();
+    const catalogo = await servicioPrecios.getCatalog();
     if (!catalogo) {
       return res.status(503).json({
         error: 'catalogo_no_disponible',

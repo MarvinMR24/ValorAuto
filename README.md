@@ -26,11 +26,13 @@ Vista simplificada (C4 completo y secuencia en [`docs/architecture/`](docs/archi
 ```mermaid
 flowchart LR
     Usuario(["Usuario"]) --> App["App móvil<br/>React Native + Expo SDK 58"]
-    App -->|"/catalogo · /identificar<br/>/tasacion/datos · /revision"| API["API<br/>Bun + Express (Docker)"]
+    App -->|"/catalogo · /identificar<br/>/tasacion/datos · /revision"| API["API<br/>Bun + Express<br/>(Azure Container Apps)"]
     API -->|"foto 800 px / texto validado"| Meta[["Meta (Muse Spark)<br/>+ modelo de respaldo"]]
-    API -->|"consulta por modelo"| DB[("precalc.db<br/>SQLite, 80.520 filas")]
-    Pipeline["Pipeline de ML<br/>src/model · src/pipeline · scripts/"] -->|"escribe con el modelo Production"| DB
-    Pipeline -->|"runs + Model Registry v4"| DagsHub[["DagsHub<br/>DVC + MLflow"]]
+    API -->|"PRECIOS_API_URL"| Func["API de precios<br/>Azure Function"]
+    API -.->|"sin PRECIOS_API_URL"| DB
+    Func -->|"consulta por modelo"| DB[("precalc.db<br/>SQLite, 80.520 filas<br/>Azure Blob")]
+    Pipeline["Pipeline de ML (Azure Job, 03:00 BO)<br/>src/model · src/pipeline · scripts/"] -->|"escribe con el modelo Production"| DB
+    Pipeline -->|"runs + Model Registry v5"| DagsHub[["DagsHub<br/>DVC + MLflow"]]
     DagsHub -.->|"dataset versionado"| Pipeline
 ```
 
@@ -44,6 +46,7 @@ flowchart LR
 | Tracking / Registry | MLflow en DagsHub | [`scripts/sync_dagshub_model.py`](scripts/sync_dagshub_model.py) | [0005](docs/adr/0005-mlflow-tracking-model-registry.md) |
 | Datos versionados | DVC + DagsHub | [`data/`](data/) | [0006](docs/adr/0006-dvc-dagshub-versionamiento-datos.md) |
 | Contenedores | Docker Compose (`api`, `mlflow`, `training`, `test-ml`) | [`docker-compose.yml`](docker-compose.yml) | — |
+| Nube | Azure: Container App (API Express), Container Apps Job (reentreno nocturno), Function Flex Consumption (API de precios), Blob, alertas por correo · Supabase (login) | [`scripts/azure/`](scripts/azure/), [`src/precios-func/`](src/precios-func/) | [0014](docs/adr/0014-azure-reentreno-y-api-precios.md), [0015](docs/adr/0015-backend-express-en-azure.md) |
 
 ## Cómo ejecutarlo
 
@@ -85,12 +88,19 @@ scripts/smoke_test.sh                  # verificación rápida del despliegue (v
 ```
 API en `http://localhost:3000`, Swagger en `http://localhost:3000/docs`, estado en `/health`. Tras regenerar `precalc.db`: `docker compose restart api`.
 
+### 4b. Todo en la nube (Azure)
+El backend, el reentrenamiento nocturno y la API de precios corren en Azure (ADR-0014, ADR-0015); el login, en Supabase. Para usar la app solo hace falta Expo Go, con `app/.env` apuntando a:
+```bash
+EXPO_PUBLIC_API_URL=https://ca-valorauto-api.greentree-4dffc2a7.westus.azurecontainerapps.io
+```
+Para que el backend **local** (docker compose) consulte los precios de Azure en vez de `data/precalc.db`, agregar al `.env` de la raíz `PRECIOS_API_URL=https://func-valorauto-precios.azurewebsites.net` y `PRECIOS_API_KEY=<az functionapp keys list -g rg-valorauto -n func-valorauto-precios --query functionKeys.default -o tsv>`. Para crear, actualizar o desplegar en Azure, ver [`scripts/README.md`](scripts/README.md#azure--despliegue-en-azure).
+
 ### 5. App en el teléfono
 ```bash
 ipconfig getifaddr en0                 # IP de la computadora en la red local (macOS)
 cd app
 npm install
-echo "EXPO_PUBLIC_API_URL=http://<esa-IP>:3000" > .env
+cp .env.example .env                  # ya apunta al backend en Azure; para el local: http://<esa-IP>:3000
 npx expo start -c                      # escanear el QR con Expo Go
 ```
 Detalle en [`app/README.md`](app/README.md). Si algo falla en la demo: [`docs/plan-b-demo.md`](docs/plan-b-demo.md).

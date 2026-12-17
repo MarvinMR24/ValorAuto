@@ -79,6 +79,7 @@ export type TasacionErrorCode =
   | 'combinacion_no_precalculada'
   | 'limite_excedido'
   | 'catalogo_no_disponible'
+  | 'precios_no_disponible'
   | 'no_autenticado'
   | 'sesion_invalida'
   | 'sin_conexion'
@@ -99,7 +100,22 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').rep
 // Meta con imagen puede tardar hasta el timeout del backend (VISION_TIMEOUT_MS, 25 s por
 // defecto y configurable hasta ~45 s); la app espera más para que el error lo decida el backend.
 const TIMEOUT_VISION_MS = 50_000;
-const TIMEOUT_MS = 15_000;
+// El backend en Azure escala a cero: tras unos minutos sin uso, la primera consulta espera
+// a que arranque (~32 s medido, ADR-0015). Con 45 s esa consulta no se da por perdida.
+const TIMEOUT_MS = 45_000;
+
+/**
+ * Despierta el backend (y la API de precios) apenas abre la app, mientras el usuario
+ * inicia sesión: cuando llegue a la primera consulta, el servidor ya está arriba.
+ * /health no pide sesión. Es "disparar y olvidar": un error acá no le importa al usuario.
+ */
+export function despertarServidor(): void {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  fetch(`${API_URL}/health`, { signal: controller.signal })
+    .catch(() => undefined)
+    .finally(() => clearTimeout(timer));
+}
 
 async function pedir<T>(ruta: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
@@ -221,6 +237,8 @@ export function mensajePorCodigo(code: TasacionErrorCode): string {
       return 'Hiciste muchas consultas seguidas. Espera un minuto y vuelve a intentarlo.';
     case 'catalogo_no_disponible':
       return 'El catálogo de vehículos no está disponible todavía.';
+    case 'precios_no_disponible':
+      return 'El servicio de precios no responde ahora. Intenta de nuevo en unos minutos.';
     case 'no_autenticado':
       return 'Inicia sesión para usar ValorAuto.';
     case 'sesion_invalida':

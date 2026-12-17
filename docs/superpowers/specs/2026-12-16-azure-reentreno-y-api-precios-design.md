@@ -62,7 +62,7 @@ Grupo de recursos nuevo **`rg-valorauto`** en `westus`:
 | Container Apps environment (consumo) | Donde corre el job | US$0 en reposo |
 | Container Apps **Job** `job-reentreno`, cron `0 7 * * *` | Reentrenamiento condicional | Corrida sin cambios: segundos. Con cambios (4 vCPU, 8 GiB, ~15 min): unos US$0,11. Dentro de la capa gratuita (180.000 vCPU-s/mes) |
 | Function App (Flex Consumption, Node 22) `func-valorauto-precios` | API de precios | Capa gratuita: 100.000 GB-s y 250.000 ejecuciones/mes |
-| Alerta de Azure Monitor + grupo de acción (correo) | Aviso si una ejecución del job falla | ~US$0,10/mes |
+| Dos alertas de consulta de logs (falló / no corrió en 26 h) + grupo de acción (correo a marvin.mollo@ucb.edu.bo) | Aviso si el job falla o no corre | ~US$1/mes |
 
 **Sin GitHub y sin registro de imágenes** (decisión del usuario: no subir todo el repo, solo lo del modelo; y no pagar los ~US$5/mes de ACR):
 

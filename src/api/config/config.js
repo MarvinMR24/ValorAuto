@@ -26,9 +26,20 @@ const resolvedDbPath = process.env.DB_PATH
     : path.resolve(__dirname, '..', process.env.DB_PATH)
   : defaultDbPath;
 
+/**
+ * `TRUST_PROXY`: cuántos proxies hay delante del API. En Azure Container Apps es 1, para
+ * que el límite por IP use la IP real del cliente. Sin la variable no se confía en ninguno.
+ */
+export function leerTrustProxy(valor) {
+  if (!valor) return false;
+  const saltos = Number(valor);
+  return Number.isInteger(saltos) && saltos >= 0 ? saltos : false;
+}
+
 export const config = {
   env: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '3000', 10),
+  trustProxy: leerTrustProxy(process.env.TRUST_PROXY),
   // Meta Model API (Muse Spark), ADR-0013. Compatible con Chat Completions.
   meta: {
     apiKey: process.env.META_API_KEY || '',
@@ -66,6 +77,12 @@ export const config = {
       maxDimension: parseInt(process.env.IMAGE_MAX_DIMENSION || '800', 10),
       jpegQuality: parseInt(process.env.IMAGE_JPEG_QUALITY || '75', 10),
     },
+  },
+  // API de precios en Azure (ADR-0014). Sin URL se usa la precalc.db local.
+  preciosApi: {
+    url: process.env.PRECIOS_API_URL || '',
+    clave: process.env.PRECIOS_API_KEY || '',
+    timeoutMs: parseInt(process.env.PRECIOS_API_TIMEOUT_MS || '5000', 10),
   },
   // Precio en bolivianos: dólar oficial del día (services/tipoCambio.service.js)
   tipoCambio: {

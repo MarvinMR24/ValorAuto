@@ -1,4 +1,4 @@
-import { sqliteService } from './sqlite.service.js';
+import { servicioPrecios } from './servicioPrecios.js';
 import { metaService } from './meta.service.js';
 import { config } from '../config/config.js';
 import { normalizeManufacturer, normalizeVehicleType } from '../utils/normalizer.js';
@@ -22,7 +22,7 @@ import { normalizeManufacturer, normalizeVehicleType } from '../utils/normalizer
  */
 export class PricingService {
   constructor() {
-    this.sqliteService = sqliteService;
+    this.sqliteService = servicioPrecios; // precalc.db local o la API de precios en Azure
     this.metaService = metaService;
     // Respaldo con Meta cuando el modelo no está precalculado (PRICE_META_FALLBACK=false lo apaga)
     this.allowMetaFallback = process.env.PRICE_META_FALLBACK !== 'false';
@@ -68,6 +68,8 @@ export class PricingService {
         odometer: normOdometer,
       });
     } catch (err) {
+      // La API de precios en Azure no responde: no se disfraza de "no precalculado"
+      if (err.statusCode === 503) throw err;
       console.warn(`[PricingService] Fallo al consultar SQLite precalculado: ${err.message}`);
     }
 
