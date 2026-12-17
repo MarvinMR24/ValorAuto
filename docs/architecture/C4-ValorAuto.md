@@ -66,7 +66,12 @@ flowchart TD
     style DagsHub fill:#999999,color:#fff,stroke:#6B6B6B
 ```
 
-**Lo que todavía no existe:** el pipeline se ejecuta a demanda (`docker compose run --rm training …`). `scripts/nightly_retrain.py` implementa la corrida nocturna con detección de cambios del dataset, pero **no hay ningún servidor 24/7 con cron** que la dispare (ver `scripts/README.md`). El entorno definido para esta entrega es Docker Compose en una máquina del equipo; la nube no forma parte de la 2.ª defensa (R25).
+**Despliegue:** todo corre en la nube.
+- El API Express corre en Azure Container Apps (escala a cero) y la app (Expo Go) apunta a su URL pública.
+- El pipeline es un Container Apps Job que corre cada día a las 03:00 hora de Bolivia y solo reentrena si cambió el dataset.
+- `precalc.db` vive en Blob Storage y la consulta una Azure Function.
+- El login es de Supabase.
+- Docker Compose queda para desarrollo local (ADR-0014, ADR-0015).
 
 ## Nivel 3 — Componentes del API Backend (`src/api`)
 

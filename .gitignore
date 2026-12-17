@@ -30,3 +30,7 @@ tests/e2e/test-results/
 
 # Material del curso (no se versiona)
 docs/Guia_de_Defensa_del_MVP.pdf
+.superpowers/
+scripts/azure/.estado-infra
+src/precios-func/compartido/
+src/precios-func/node_modules/

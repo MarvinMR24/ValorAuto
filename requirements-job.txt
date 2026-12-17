@@ -1,0 +1,13 @@
+# Dependencias del job de reentrenamiento en Azure (scripts/azure/job_reentreno.py).
+# Solo se instalan cuando el dataset cambió. mlflow fijo igual que en docker/Dockerfile
+# (ADR-0005): otra versión puede no leer los runs existentes.
+pandas
+numpy
+scikit-learn
+xgboost
+mlflow==3.16.1
+matplotlib
+seaborn
+dvc
+python-dotenv
+dagshub

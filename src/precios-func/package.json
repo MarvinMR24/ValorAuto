@@ -1,0 +1,21 @@
+{
+  "name": "valorauto-precios-func",
+  "version": "1.0.0",
+  "description": "API de precios de ValorAuto en Azure Functions: consulta precalc.db publicada en Blob (ADR-0014)",
+  "type": "module",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.7.0",
+    "@azure/identity": "^4.10.0",
+    "@azure/storage-blob": "^12.27.0",
+    "better-sqlite3": "^11.8.1",
+    "dotenv": "^16.4.7",
+    "fuse.js": "^7.5.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0"
+  }
+}

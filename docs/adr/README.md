@@ -17,3 +17,5 @@ Registro de decisiones técnicas del proyecto, con las alternativas descartadas 
 | [0011](0011-gemini-checklist-inspeccion.md) | Gemini también genera el checklist de inspección (texto, nunca precios), con respaldo genérico | Aceptada |
 | [0012](0012-exclusion-rag-y-agentes.md) | Exclusión de RAG y de agentes autónomos en el MVP | Aceptada |
 | [0013](0013-meta-muse-spark-y-login-supabase.md) | Meta (Muse Spark) reemplaza a Gemini como proveedor de IA; login con Google vía Supabase Auth | Aceptada |
+| [0014](0014-azure-reentreno-y-api-precios.md) | Reentrenamiento nocturno (Container Apps Job) y API de precios (Azure Function) en Azure, con alertas por correo | Aceptada |
+| [0015](0015-backend-express-en-azure.md) | Backend Express en Azure Container Apps (escala a cero, sin registro de imágenes) | Aceptada |

@@ -21,13 +21,18 @@ export async function responderPrecio(res, {
   requestStartTime = performance.now(),
 }) {
   // 3. Consulta de precio mediante el servicio desacoplado de pricing (ADR-0003, ADR-0007)
-  const priceResult = await pricingService.estimatePrice({
-    manufacturer,
-    model,
-    year,
-    type,
-    odometer,
-  });
+  let priceResult;
+  try {
+    priceResult = await pricingService.estimatePrice({ manufacturer, model, year, type, odometer });
+  } catch (err) {
+    if (err.statusCode !== 503) throw err;
+    // La API de precios en Azure no responde (ADR-0014)
+    logger.error({ error: err.message }, '[TasacionController] API de precios no disponible');
+    return res.status(503).json({
+      error: 'precios_no_disponible',
+      message: 'El servicio de precios no está disponible en este momento. Intenta de nuevo en unos minutos.',
+    });
+  }
 
   const totalDurationMs = Math.round((performance.now() - requestStartTime) * 100) / 100;
   const pricingDurationMs = priceResult?.pricingDurationMs ?? 0;
